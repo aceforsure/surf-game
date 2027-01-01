@@ -6,7 +6,7 @@ extends Control
 ## installed and Godot is not needed to play.
 
 const CONFIG_PATH := "user://launcher.cfg"
-const LAUNCHER_VERSION := "1.0.1"
+const LAUNCHER_VERSION := "1.0.2"
 const GAME_DIR := "user://game"
 const GAME_EXE := "Surfside.exe"
 const DOWNLOAD_PATH := "user://download.zip"
@@ -29,8 +29,8 @@ const MARGIN := 56.0
 const BAR := 76.0
 
 const MAP_NAME := "Surfer's Paradise"
-const MAP_TEXT := "Nineteen ramps down a sandstone canyon, from a deck on top of the island to the party on its beach. Hold D on orange, A on teal. Let go and you're in the sand."
-const MAP_VIEWS := ["v_falls", "v_drop", "v_beach"]
+const MAP_TEXT := "Ramps, breaking waves, giant surfboards and bamboo rafts wind through a sandstone canyon, from a deck on top of the island to the party on its beach. Hold D on orange, A on teal. Let go and you're in the sand."
+const MAP_VIEWS := ["v_wave", "v_cave", "v_beach"]
 
 const CONTROL_GROUPS := [
 	["Surf", [["D", "Hold on an orange ramp"], ["A", "Hold on a teal ramp"], ["Mouse", "Look along the ramp, into the turn"], ["W", "Run off the start deck"], ["Space", "Jump"]]],

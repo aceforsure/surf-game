@@ -100,7 +100,7 @@ static func _gate(home: Node3D, xform: Transform3D, half: float, height: float, 
 	# the board is as wide as its word needs, and hangs out past the poles if it must
 	var letters := height * 0.17
 	var word := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 256).x / 256.0 * letters
-	var board := Vector3(maxf(half * 1.9, word * 1.25 + 0.6), height * 0.23, 0.22)
+	var board := Vector3(maxf(half * 1.9, word * 1.25 + 0.6), height * 0.23, 0.22 if word < half * 1.7 else 0.74)   # thick enough to hide the poles if it is wider
 	PropKit.part(home, "GateRim", PropKit.box(board + Vector3(0.3, 0.3, -0.06)), xform.translated_local(Vector3(0.0, height * 0.86, 0.0)), PropKit.mat(Color(1.0, 0.82, 0.12), 0.35))
 	PropKit.part(home, "GateSign", PropKit.box(board), xform.translated_local(Vector3(0.0, height * 0.86, 0.0)), PropKit.mat(Color(0.02, 0.38, 0.62), 0.35))
 	for s: float in [-1.0, 1.0]:
@@ -111,7 +111,7 @@ static func _gate(home: Node3D, xform: Transform3D, half: float, height: float, 
 		label.outline_size = 48
 		label.modulate = color
 		label.outline_modulate = Color(0.45, 0.06, 0.16)
-		label.transform = xform.translated_local(Vector3(0.0, height * 0.86, s * 0.125)) * Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI), Vector3.ZERO)
+		label.transform = xform.translated_local(Vector3(0.0, height * 0.86, s * (board.z * 0.5 + 0.015))) * Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI), Vector3.ZERO)
 		home.add_child(label)
 	_bunting(home, xform * Vector3(-half, height * 0.72, 0.0), xform * Vector3(half, height * 0.72, 0.0), 0.45)
 
@@ -132,7 +132,7 @@ static func _torch(home: Node3D, at: Vector3) -> void:
 ## Strings of flags from cliff to cliff, high over the jumps.
 static func _bunting_runs(home: Node3D, ramps: Array) -> void:
 	for i in ramps.size():
-		if i % 2 == 1:
+		if i % 2 == 1 or i in SurfCourse.ARCHES or absi(i - SurfCourse.CAVE_RAMP) <= 1:
 			continue
 		var f: Dictionary = ramps[i]["frames"][-1]
 		var c: Vector3 = (f["ref"] as Vector3) + SurfCourse.dir(f["heading"]) * 7.0

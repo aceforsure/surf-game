@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bpg6v4kl0ibk7"
-path="res://.godot/imported/ukulele_loop.wav-e7b30bd574ce5e574c61d3744114dd54.sample"
+uid="uid://xtedgq4hihvp"
+path="res://.godot/imported/boost.wav-2ffe8f6a124497891126e3ceee8a076f.sample"
 
 [deps]
 
-source_file="res://audio/ukulele_loop.wav"
-dest_files=["res://.godot/imported/ukulele_loop.wav-e7b30bd574ce5e574c61d3744114dd54.sample"]
+source_file="res://audio/boost.wav"
+dest_files=["res://.godot/imported/boost.wav-2ffe8f6a124497891126e3ceee8a076f.sample"]
 
 [params]
 

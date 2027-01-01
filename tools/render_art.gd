@@ -49,8 +49,8 @@ func _process(_delta: float) -> bool:
 		_surfer = Node3D.new()
 		_model = SurferModel.new()
 		_surfer.add_child(_model)
-		_model.spray(true)
 		root.add_child(_surfer)
+		_model.spray(true)
 		_aim()
 		return false
 	_wait -= 1

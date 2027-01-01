@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://byceka2pwvhj6"
-path="res://.godot/imported/v_drop.jpg-8e14f47e033fc92ceb006e24d341090b.ctex"
+uid="uid://dnwldp8ciwiht"
+path="res://.godot/imported/v_cave.jpg-3c1d37e52a4c47ab9feafb3ba28153d6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/v_drop.jpg"
-dest_files=["res://.godot/imported/v_drop.jpg-8e14f47e033fc92ceb006e24d341090b.ctex"]
+source_file="res://art/v_cave.jpg"
+dest_files=["res://.godot/imported/v_cave.jpg-3c1d37e52a4c47ab9feafb3ba28153d6.ctex"]
 
 [params]
 
@@ -21,7 +21,7 @@ compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -1,7 +1,7 @@
 class_name MapSunnyShore
 extends RefCounted
-## Surfer's Paradise. Nineteen single ramps run down a sandstone canyon, from a deck high on an island to
-## a party on its beach. Orange ramps stand on the right (hold D), teal ones on the left (hold A).
+## Surfer's Paradise. Single ramps, waves, surfboards, rafts and rocks wind through a sandstone canyon,
+## far left and far right, from a deck high on an island to a party on its beach. Orange ramps stand on the right (hold D), teal ones on the left (hold A).
 ##
 ## SurfCourse lays the ramps out and gives them collision, RampLook paints them, Island brings the world
 ## around them, and Scenery dresses it. The island was carved to fit this course: after changing
@@ -13,9 +13,19 @@ static func build(root: Node3D) -> Dictionary:
 	var course := SurfCourse.layout()
 	var top := float(course["start_top"])
 	Island.build(root, course["finish"])
+	var boosts: Array = []
 	for ramp in course["ramps"]:
 		SurfCourse.build_collision(root, ramp)
 		RampLook.build(root, ramp)
+		if ramp["boost"]:
+			boosts.append(SurfCourse.build_boost(root, ramp))
+			BoostLook.build(root, ramp)
+	course["boosts"] = boosts
+	Cave.tunnel(root, SurfCourse.cave_line(course["ramps"]), 11)
+	for i: int in SurfCourse.ARCHES:
+		var line := SurfCourse.jump_line(course["ramps"], i)
+		var middle: Dictionary = line[line.size() / 2]
+		Cave.arch(root, middle["pos"], middle["heading"], 20 + i)
 	SurfCourse.build_rail_collision(root, top)
 	var finish := Scenery.build(root, course)
 	course["spawn"] = Vector3((SurfCourse.START_GATE.x + SurfCourse.START_GATE.y) * 0.5, top + 0.02, 4.0)

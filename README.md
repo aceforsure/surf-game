@@ -1,7 +1,7 @@
 # Surfside
 
-A chill surf-racing game with Counter-Strike KZ style movement: source-engine air strafing, coyote
-time, air turning, and surf ramps. One course, Surfer's Paradise, shared lobby with friends, and an update launcher.
+A chill surf-racing game with Counter-Strike's surf movement: Valve's published movement steps and the
+values surf servers use. One course, Surfer's Paradise, shared lobby with friends, and an update launcher.
 
 Version: see `version.txt`.
 
@@ -53,17 +53,39 @@ best times that the server has received during the session.
 | M, [ and ] | Music on or off, quieter, louder |
 | Esc | Menu: resume, invite friends, back to the lobby, quit, and the controls |
 
-In the air, hold A or D and turn the mouse the same way to gain a little speed.
+In the air, hold A or D and turn the mouse the same way to steer and gain speed.
 
 ## Course
 
-**Surfer's Paradise** is nineteen single ramps down a canyon on an island, about 45 seconds for a clean run.
-Touching the sand, or coming to a stop on a ramp, ends the run: you start over from the deck with a fresh clock.
+**Surfer's Paradise** is twenty obstacles through a canyon on an island: painted ramps, breaking waves, giant
+surfboards, bamboo rafts and carved rock. A clean run takes about 45 seconds. Three boost pads (glowing arrows) give
+the speed for the longest jumps. Touching the sand, or coming to a stop on a ramp, ends the run: you start
+over from the deck with a fresh clock.
+
+### Movement
+
+`scripts/surf_player.gd` follows Valve's published `gamemovement.cpp` step by step. The values are at the top
+of the file, as Counter-Strike names them:
+
+| Setting | Value |
+| --- | --- |
+| sv_gravity | 800 |
+| sv_airaccelerate | 150 (surf servers; 12 in a normal match) |
+| sv_accelerate | 10 (surf servers) |
+| sv_friction | 5.2 |
+| sv_stopspeed | 80 |
+| sv_air_max_wishspeed | 30 |
+| sv_maxvelocity | 3500 |
+| running speed | 250 (knife out) |
+| jump | 301.993 |
+
+Ours, not Counter-Strike's: coyote time, the boost pads, and a fix for the "ramp bug" like the one surf servers add.
 
 ### Changing the course
 
 The ramps are the `RAMPS` table in `scripts/surf_course.gd`. Each one is placed where a rider leaving the ramp
-before it would land, so changing one moves all that follow. The island is carved round the course, so bake it again afterwards (Python needs numpy, scipy
+before it would land, so changing one moves all that follow. Speed comes from the drop alone: a ramp that
+ends higher (a more negative `out`) is left more slowly. The island is carved round the course, so bake it again afterwards (Python needs numpy, scipy
 and Pillow):
 
 ```
@@ -99,18 +121,18 @@ then **Run anyway**. If Windows blocks the files after unzipping, right-click th
 
 - `scripts/main.gd` scene root: map loading, lighting, graphics levels, music, input, falls, multiplayer hookup
 - `scripts/surf_player.gd` the Source-style movement
-- `scripts/surf_course.gd` the ramps: layout and collision. `ramp_look.gd` paints them
+- `scripts/surf_course.gd` the ramps: layout and collision. `ramp_look.gd`, `wave_look.gd`, `ramp_kinds.gd` and `boost_look.gd` are what they look like. `cave.gd` is the cave and arches
 - `scripts/island.gd` ground, sea, stream, waterfalls and plants, from `art/island/island.res`. `flora.gd` builds the plants
 - `scripts/scenery.gd` decks, bunting, and beach life, from the parts in `beach_props.gd`, `beach_sea.gd` and `prop_kit.gd`
 - `scripts/surfer_model.gd` the surfer
 - `scripts/net.gd`, `remote_player.gd`, `invite_code.gd` multiplayer
 - `scripts/lobby.gd`, `hud.gd`, `scoreboard.gd` screens
 - `shaders/` ground, ramps, plants, sea, stream, waterfall and sky
-- `tools/` baking the island, packing an update, and `render_art.gd` for the launcher's pictures. `make_song.py` makes the song and water sounds
+- `tools/` baking the island, packing an update, and `render_art.gd` for the launcher's pictures. `make_water.py` makes the water sounds
 - `SurfsideLauncher/` the launcher, its own Godot project
 
 Cliff and grass textures are CC0 from ambientCG (`art/textures/CREDITS.txt`). Fonts are Montserrat and DM Sans (OFL).
-The song and water sounds were made with the GeneralUser GS SoundFont by S. Christian Collins.
+Sound credits are in `audio/CREDITS.txt`.
 
 ## Running the checks
 

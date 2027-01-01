@@ -30,13 +30,16 @@ pts = []
 top = course["start_top"]
 for z in np.arange(46, -7, -2.0):
     pts.append([0.0, z, top - 5.5 + max(0, z - 8) * 0.25])
+low = np.inf
 for r in course["ramps"]:
     for f in r["frames"]:
-        pts.append([f["ref"][0], f["ref"][2], f["low"][1] - FLOOR_CLEAR])
+        # the sand only ever goes down, so a stream can run along it; where ramps climb, they stand taller
+        low = min(low, f["low"][1] - FLOOR_CLEAR)
+        pts.append([f["ref"][0], f["ref"][2], low])
 fin = np.array(course["finish"])
 fdir = fwd(course["finish_heading"])
 for s in np.arange(-6, 130, 2.0):
-    y = np.interp(s, [-6, 34, 70, 130], [1.5, 1.3, -0.4, -5.0])
+    y = np.interp(s, [-6, 34, 70, 130], [1.2, 1.2, -0.4, -5.0])
     pts.append([fin[0] + fdir[0] * s, fin[2] + fdir[1] * s, y])
 pts = np.array(pts)
 seg = np.r_[0, np.cumsum(np.hypot(*np.diff(pts[:, :2], axis=0).T))]
@@ -164,11 +167,13 @@ occ = []
 for r in course["ramps"]:
     for f in r["frames"]:
         a, b = np.array(f["low"]), np.array(f["high"])
-        for u in (0, 0.5, 1, 1.5, 2.0):
-            if u <= 1 or r["kind"] == "frame":
+        for u in (-0.5, 0, 0.5, 1, 1.5, 2.0):
+            if (u >= 0 or r["kind"] in ("wave", "rock")) and (u <= 1 or r["kind"] not in ("bamboo", "board")):
                 p = a + (b - a) * u
                 occ.append([p[0], p[2]])
 occ = cKDTree(np.array(occ))
+# no trees or bushes where the cave and the rock arches stand
+rock = cKDTree(np.array([[p[0], p[2]] for p in course["cave"] + course["arches"]]))
 flight = cKDTree(P[:, :2])
 
 
@@ -203,18 +208,22 @@ def ramp_gap(x, z):
     return occ.query(np.c_[x, z])[0]
 
 
+def clear_of_rock(x, z, m):
+    return rock.query(np.c_[x, z])[0] > m
+
+
 def info(x, z):
     return at(h, x, z), at(slope, x, z), at(sand, x, z), near(x, z), at(along, x, z), at(sd, x, z)
 
 
 def palms_canyon(x, z):
     y, s, sa, d, al, w = info(x, z)
-    return (sa > 0.55) & (s < 0.5) & (d > 9) & (d < 19) & (ramp_gap(x, z) > 4.2) & (w > 2.5) & (al > 6) & (al < S_FIN - 25)
+    return (sa > 0.55) & (s < 0.5) & (d > 9) & (d < 19) & (ramp_gap(x, z) > 4.2) & (w > 2.5) & (al > 6) & (al < S_FIN - 25) & clear_of_rock(x, z, 21)
 
 
 def palms_rim(x, z):
     y, s, sa, d, al, w = info(x, z)
-    return (sa < 0.3) & (s < 0.55) & (d > 17) & (d < 75) & (y > 4)
+    return (sa < 0.3) & (s < 0.55) & (d > 17) & (d < 75) & (y > 4) & clear_of_rock(x, z, 30)
 
 
 def palms_beach(x, z):
@@ -225,7 +234,7 @@ def palms_beach(x, z):
 def bushes(x, z):
     y, s, sa, d, al, w = info(x, z)
     foot = (sa < 0.8) & (d > 12) & (d < 30)
-    return (foot | ((d < 70) & (sa < 0.3))) & (s < 0.9) & (ramp_gap(x, z) > 2.5) & (y > 2.2)
+    return (foot | ((d < 70) & (sa < 0.3))) & (s < 0.9) & (ramp_gap(x, z) > 2.5) & (y > 2.2) & clear_of_rock(x, z, 24)
 
 
 def grass(x, z):
@@ -265,7 +274,7 @@ for i, r in enumerate(course["ramps"]):
             n /= np.linalg.norm(n)
             prof_s = np.arange(-14, 16, 0.5)
             hh = at(h, c[0] - n[0] * prof_s, c[1] - n[1] * prof_s)
-            if s > 20 and all(np.hypot(*(c - np.array(q["at"])[[0, 2]])) > 70 for q in falls):
+            if s > 20 and clear_of_rock(c[0], c[1], 34)[0] and all(np.hypot(*(c - np.array(q["at"])[[0, 2]])) > 70 for q in falls):
                 falls.append({"at": [float(c[0]), float(fl), float(c[1])], "n": n.tolist(), "ramp": i,
                               "profile": [[float(a), float(b)] for a, b in zip(prof_s, hh)], "width": 5.5})
             break

@@ -58,7 +58,7 @@ func _physics_process(_delta: float) -> bool:
 			var turn_sign := 1.0 if _run == 0 else -1.0
 			Input.action_press("move_left")
 			_player.rotation.y += TURN_PER_TICK * turn_sign
-			if _player.is_on_floor():
+			if _player.is_on_ground():
 				_airborne_all = false
 			if _t >= RUN_TICKS:
 				Input.action_release("move_left")

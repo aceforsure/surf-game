@@ -14,6 +14,13 @@ static func build(root: Node3D, ramp: Dictionary) -> void:
 	var home := Node3D.new()
 	home.name = "RampLook%d" % (int(ramp["index"]) + 1)
 	root.add_child(home)
+	match ramp["kind"]:
+		"wave":
+			WaveLook.build(home, ramp)
+			return
+		"board", "bamboo", "rock":
+			RampKinds.build(home, ramp)
+			return
 	var look: Dictionary = ORANGE if float(ramp["side"]) > 0.0 else TEAL
 	var frames: Array = ramp["frames"]
 	var face: float = ramp["face"]
@@ -94,7 +101,7 @@ static func _sheet(frames: Array, rows: Array[PackedVector3Array], a: int, b: in
 			n = -n
 		for k in 2:
 			st.set_normal(n)
-			st.set_uv(Vector2(float(k) * (float(frames[i]["top"]) if width > 1.0 else 1.0), float(frames[i]["at"])))
+			st.set_uv(Vector2(lerpf(float(frames[i]["low"]), float(frames[i]["top"]), k) if width > 1.0 else float(k), float(frames[i]["at"])))
 			st.set_tangent(Plane(across, 1.0))
 			st.add_vertex(pa if k == 0 else pb)
 	for i in rows.size() - 1:

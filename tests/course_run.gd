@@ -6,7 +6,7 @@ extends SceneTree
 ## sand, which puts the rider back on the start deck with the clock at zero.
 
 const WOBBLES := [0.0, 3.0, 5.0]       # degrees the bot's aim wanders
-const MAX_SEC := 90.0
+const MAX_SEC := 240.0
 const KEYS := ["move_forward", "move_left", "move_right", "jump"]
 
 var _main: Node
@@ -20,6 +20,7 @@ var _last_ramp := -1
 var _peak := 0.0
 var _stage := "ride"
 var _wait := 0
+var _air := 0                          # ticks since the last touch
 var _let_go := false
 var _failures := 0
 
@@ -118,6 +119,17 @@ func _steer(wobble: float) -> void:
 	_press("move_right", right and hold)
 	_press("move_left", not right and hold)
 	_press("move_forward", not _main._run_running)
+	# In the air it turns towards the next landing, as a player does with the mouse and A or D.
+	_air = 0 if _player.is_surfing() else _air + 1
+	if _main._run_running and _air > 2 and float(f["at"]) < 8.0:
+		var goal: Vector3 = (frames[5]["ref"] as Vector3) - (frames[5]["toward"] as Vector3) * 0.3 - pos
+		var vel := _player.velocity
+		var have := atan2(-vel.x, -vel.z)
+		var off := wrapf(atan2(-goal.x, -goal.z) - have, -PI, PI)
+		_player.rotation.y = have
+		var turn := goal.dot(SurfCourse.dir(frames[5]["heading"])) > 2.0 and absf(off) > 0.012 and _wait % 3 == 0
+		_press("move_left", turn and off > 0.0)
+		_press("move_right", turn and off < 0.0)
 
 
 func _press(action: String, on: bool) -> void:

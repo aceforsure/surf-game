@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dtgyydvac8t7q"
-path="res://.godot/imported/v_falls.jpg-3c3e3c355ccec85d7748a6fcd992d382.ctex"
+uid="uid://bldjs85avk3im"
+path="res://.godot/imported/v_wave.jpg-7c9b6143974eb53e797cfa2f6b0929b8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/v_falls.jpg"
-dest_files=["res://.godot/imported/v_falls.jpg-3c3e3c355ccec85d7748a6fcd992d382.ctex"]
+source_file="res://art/v_wave.jpg"
+dest_files=["res://.godot/imported/v_wave.jpg-7c9b6143974eb53e797cfa2f6b0929b8.ctex"]
 
 [params]
 
@@ -21,7 +21,7 @@ compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

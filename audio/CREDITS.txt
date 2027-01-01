@@ -1,0 +1,17 @@
+Surfside audio credits
+
+Water sounds (surf_slide_loop.wav, surf_carve_loop.wav, splash.wav, and the
+airy part of boost.wav) were made by tools/make_water.py from two field recordings,
+both released under Creative Commons Zero (CC0 1.0, public domain dedication):
+
+  "Boat" by Falcet      https://freesound.org/people/Falcet/sounds/439365/
+                        (as edited by Porrumentzio for the Blanket app)
+  "Stream" by gluckose  https://freesound.org/people/gluckose/sounds/333987/
+
+Both were taken from the Blanket project, https://github.com/rafaelmardojai/blanket,
+whose SOUNDS_LICENSING.md lists them as CC0.
+
+The notes in boost.wav use the GeneralUser GS SoundFont by S. Christian Collins,
+https://schristiancollins.com/generaluser.php
+
+The song on the course, saltwater.mp3 ("Saltwater"), was supplied for Surfside by the game's owner.

@@ -29,7 +29,7 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_role = args[0]
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://best_times_twists.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://best_times_serpent.json"))
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	_main = packed.instantiate()
 	root.add_child(_main)

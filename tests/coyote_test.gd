@@ -44,7 +44,7 @@ func _physics_process(_delta: float) -> bool:
 	match _stage:
 		0:  # stand on the sand
 			if _t == 40:
-				_check(_player.is_on_floor(), "standing on the sand before the test", "floor=%s" % _player.is_on_floor())
+				_check(_player.is_on_ground(), "standing on the sand before the test", "floor=%s" % _player.is_on_ground())
 				_begin(1)
 		1:  # lift a little, so the next fall is short (about 0.24 s): the early press is inside the window
 			_player.global_position.y += 0.6

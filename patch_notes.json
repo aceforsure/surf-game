@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.11.0",
+    "title": "Far left, far right",
+    "body": "Counter-Strike movement, a brand-new course that swings across the whole island, and jumps you have to earn.",
+    "points": [
+      "Movement now uses Counter-Strike's own steps and the values surf servers run, including 150 air acceleration. Turn in the air with A or D and the mouse to gain speed.",
+      "A new course: twenty obstacles that swing far left and far right, and climb as well as drop.",
+      "New obstacles: breaking waves that curl over you, giant surfboards, bamboo rafts and carved rock.",
+      "Real jumps. Arrive too slow and you won't reach the next ramp.",
+      "Boost pads before the three biggest jumps. Miss one and the jump is too long.",
+      "A glowing crystal cave, rock arches, and a long final drop onto the beach.",
+      "A little more speed.",
+      "A new song on the course: Saltwater.",
+      "New surf sounds, made from real water. Turn hard to hear the spray."
+    ]
+  },
+  {
     "version": "0.10.0",
     "title": "Twists and turns",
     "body": "A longer, twistier course at a calmer pace. Fall, and you start over from the top.",

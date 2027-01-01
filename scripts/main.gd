@@ -5,10 +5,12 @@ extends Node3D
 ## first person (crosshair only) and third person.
 ## - and = change mouse sensitivity.
 
-const COURSE_MUSIC_PATH := "res://audio/ukulele_loop.wav"    # on the course: Hawaii ukulele
+const COURSE_MUSIC_PATH := "res://audio/saltwater.mp3"       # on the course: "Saltwater"
 const LOBBY_MUSIC_PATH := "res://audio/synthwave_loop.wav"   # in the lobby: synthwave
 const SURF_SOUND_PATH := "res://audio/surf_slide_loop.wav"
+const CARVE_SOUND_PATH := "res://audio/surf_carve_loop.wav"
 const SPLASH_PATH := "res://audio/splash.wav"
+const BOOST_PATH := "res://audio/boost.wav"
 const SPLASH_AFTER_SEC := 0.25     # time in the air before a landing splashes
 const VICTORY_PATH := "res://audio/victory.wav"
 const WELCOME_VOICE_PATH := "res://audio/welcome_voice.wav"
@@ -16,7 +18,7 @@ const WELCOME_TEXT := "WELCOME TO SURFER'S PARADISE"
 const WELCOME_HOLD_SEC := 2.4
 const VERSION_PATH := "res://version.txt"
 # Best times belong to one layout of the course. Give this file a new name when the course changes.
-const BEST_PATH := "user://best_times_twists.json"
+const BEST_PATH := "user://best_times_serpent.json"
 const MAP_NAMES := ["Surfer's Paradise"]
 const BOARD_REFRESH_SEC := 0.25
 const EARLY_QUIT_MSEC := 60000
@@ -47,7 +49,11 @@ var _net: Net
 var _music: AudioStreamPlayer
 var _music_in_lobby := false
 var _surf_sound: AudioStreamPlayer
+var _carve_sound: AudioStreamPlayer
 var _splash: AudioStreamPlayer
+var _boost_sound: AudioStreamPlayer
+var _carving := 0.0            # 0 to 1: how hard the player is turning
+var _sound_yaw := 0.0
 var _off_ramp_time := 0.0
 var _victory: AudioStreamPlayer
 var _welcome_voice: AudioStreamPlayer
@@ -157,6 +163,8 @@ func load_map(index: int) -> void:
 
 	index = 0
 	_course = MapSunnyShore.build(_course_root)
+	for pad: Area3D in _course["boosts"]:
+		pad.body_entered.connect(_on_boost)
 	map_index = index
 	_spawn = _course["spawn"]
 	_start_area = _course["start_area"]
@@ -582,7 +590,7 @@ func _apply_environment(e: Dictionary) -> void:
 	_sun.directional_shadow_max_distance = e["shadow_distance"]
 
 
-## Synthwave plays in the lobby, the Hawaii ukulele on the course. M pauses it, [ and ] change the volume.
+## Synthwave plays in the lobby, "Saltwater" on the course. M pauses it, [ and ] change the volume.
 func _setup_music() -> void:
 	var stream := _load_loop_stream(LOBBY_MUSIC_PATH)
 	if stream == null:
@@ -613,33 +621,36 @@ func _update_music_for_lobby() -> void:
 	_music.volume_db = volume
 
 
-## Loads a WAV as a stream that loops over the whole file.
-func _load_loop_stream(path: String) -> AudioStreamWAV:
-	var stream := load(path) as AudioStreamWAV
-	if stream == null:
-		return null
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_begin = 0
-	# loop_end counts sample frames. The import stores QOA, so stream.data holds compressed bytes
-	# and data.size() / 4 would end the loop early. get_length() is the real length in seconds.
-	stream.loop_end = int(round(stream.get_length() * stream.mix_rate))
+## Loads a WAV or MP3 as a stream that loops over the whole file.
+func _load_loop_stream(path: String) -> AudioStream:
+	var stream := load(path) as AudioStream
+	if stream is AudioStreamMP3:
+		(stream as AudioStreamMP3).loop = true
+	elif stream is AudioStreamWAV:
+		var wav := stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		# loop_end counts sample frames. The import can store compressed bytes, so data.size() / 4 would
+		# end the loop early. get_length() is the real length in seconds.
+		wav.loop_end = int(round(wav.get_length() * wav.mix_rate))
 	return stream
 
 
 func _setup_surf_sound() -> void:
-	var stream := _load_loop_stream(SURF_SOUND_PATH)
-	if stream == null:
-		push_warning("Surf sound not found: %s" % SURF_SOUND_PATH)
-		return
-	_surf_sound = AudioStreamPlayer.new()
-	_surf_sound.stream = stream
-	_surf_sound.volume_db = -60.0
-	add_child(_surf_sound)
+	_surf_sound = _sound(_load_loop_stream(SURF_SOUND_PATH), -60.0)
+	_carve_sound = _sound(_load_loop_stream(CARVE_SOUND_PATH), -60.0)
 	_surf_sound.play()
-	if ResourceLoader.exists(SPLASH_PATH):
-		_splash = AudioStreamPlayer.new()
-		_splash.stream = load(SPLASH_PATH) as AudioStream
-		add_child(_splash)
+	_carve_sound.play()
+	_splash = _sound(load(SPLASH_PATH) as AudioStream, -6.0)
+	_boost_sound = _sound(load(BOOST_PATH) as AudioStream, -7.0)
+
+
+func _sound(stream: AudioStream, volume_db: float) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.stream = stream
+	player.volume_db = volume_db
+	add_child(player)
+	return player
 
 
 func _setup_victory() -> void:
@@ -705,24 +716,38 @@ func _play_welcome() -> void:
 	_welcome_tween.tween_callback(func(): _welcome_banner.visible = false)
 
 
-## Water under the board: a rush that grows louder and brighter with speed, and a splash on landing.
+## Water under the board, in two layers: a soft wash that follows your speed, and spray that comes up when
+## you turn hard. Landing on a ramp adds a splash.
 func _update_surf_sound(delta: float) -> void:
-	if _surf_sound == null:
-		return
 	var surfing := _player.is_surfing()
-	var k := clampf((_player.get_speed_units() - 150.0) / 500.0, 0.0, 1.0)
-	var target_db := lerpf(-24.0, -9.0, k) if surfing else -60.0
-	# in quickly when the board touches, out softly when it leaves
-	_surf_sound.volume_db = move_toward(_surf_sound.volume_db, target_db, (260.0 if surfing else 90.0) * delta)
-	_surf_sound.pitch_scale = lerpf(0.85, 1.2, k)
+	var k := clampf((_player.get_speed_units() - 250.0) / 650.0, 0.0, 1.0)
+	var turn := absf(wrapf(_player.rotation.y - _sound_yaw, -PI, PI)) / maxf(delta, 0.001)
+	_sound_yaw = _player.rotation.y
+	_carving = lerpf(_carving, clampf(turn / 1.6, 0.0, 1.0), 1.0 - exp(-5.0 * delta))
+	var spray := clampf(_carving * 0.75 + k * 0.35, 0.0, 1.0)
+	_fade(_surf_sound, lerpf(-20.0, -6.0, k) if surfing else -60.0, delta)
+	_fade(_carve_sound, lerpf(-34.0, -9.0, spray) if surfing else -60.0, delta)
+	_surf_sound.pitch_scale = lerpf(0.88, 1.12, k)
+	_carve_sound.pitch_scale = lerpf(0.92, 1.12, spray)
 	if surfing:
-		if _off_ramp_time > SPLASH_AFTER_SEC and _splash and _run_running:
-			_splash.volume_db = lerpf(-16.0, -5.0, clampf(_off_ramp_time, 0.0, 1.0))
+		if _off_ramp_time > SPLASH_AFTER_SEC and _run_running:
+			_splash.volume_db = lerpf(-13.0, -3.0, clampf(_off_ramp_time, 0.0, 1.0))
 			_splash.pitch_scale = randf_range(0.92, 1.1)
 			_splash.play()
 		_off_ramp_time = 0.0
 	else:
 		_off_ramp_time += delta
+
+
+## In quickly when the board touches the water, out softly when it leaves.
+func _fade(player: AudioStreamPlayer, target_db: float, delta: float) -> void:
+	player.volume_db = move_toward(player.volume_db, target_db, (260.0 if target_db > -60.0 else 90.0) * delta)
+
+
+func _on_boost(body: Node3D) -> void:
+	if body == _player:
+		_player.boost(SurfCourse.BOOST)
+		_boost_sound.play()
 
 
 func _setup_input() -> void:

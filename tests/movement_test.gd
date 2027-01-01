@@ -50,7 +50,7 @@ func _physics_process(_delta: float) -> bool:
 		return false
 
 	_t += 1
-	var on_floor := _player.is_on_floor()
+	var on_floor := _player.is_on_ground()
 	_min_y = minf(_min_y, _player.global_position.y)
 	if _jump_hold > 0:
 		_jump_hold -= 1
@@ -69,7 +69,7 @@ func _physics_process(_delta: float) -> bool:
 				Input.action_press("move_forward")
 			if _t == 128:
 				var s := _player.get_speed_units()
-				_check(s >= 300.0, "ground acceleration reaches max speed", "speed=%.1f u/s after 1 s" % s)
+				_check(s >= 240.0, "ground acceleration reaches max speed", "speed=%.1f u/s after 1 s" % s)
 				_begin(2)
 		2:  # bunnyhop: keep forward held and jump on every landing
 			if _t == 1:
@@ -82,7 +82,7 @@ func _physics_process(_delta: float) -> bool:
 				var worst := INF
 				for s in _landing_speeds:
 					worst = minf(worst, s)
-				_check(_landing_speeds.size() >= 4 and worst >= 300.0,
+				_check(_landing_speeds.size() >= 4 and worst >= 240.0,
 					"bunnyhop keeps speed (no friction on jump)",
 					"landing speeds=%s" % str(_landing_speeds))
 				_begin(3)
