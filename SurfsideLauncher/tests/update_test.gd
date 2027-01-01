@@ -1,7 +1,7 @@
 extends SceneTree
 ## Update test against a local update server. Build the update, serve it, then run this:
-##   GODOT=/path/to/godot python3 SurfGame/tools/make_update.py http://127.0.0.1:8765
-##   (serve SurfGame/dist on port 8765, e.g. python3 -m http.server 8765 --bind 127.0.0.1)
+##   GODOT=/path/to/godot python3 Surfside/tools/make_update.py http://127.0.0.1:8765
+##   (serve Surfside/dist on port 8765, e.g. python3 -m http.server 8765 --bind 127.0.0.1)
 ##   godot --headless --path . --script res://tests/update_test.gd
 ## It installs the newest version, checks the installed program is a Windows executable, and
 ## checks that a download with a wrong checksum is refused.
@@ -11,7 +11,7 @@ const GOOD := GAME_BASE + "/latest.json"
 const BAD := GAME_BASE + "/bad.json"
 const TIMEOUT_SEC := 180.0
 const GAME := "user://game"
-const NEWEST := "0.6.0"
+const NEWEST := "0.8.0"
 
 var _launcher
 var _stage := 0
@@ -51,13 +51,13 @@ func _process(delta: float) -> bool:
 			_stage = 1
 		1:
 			_check("update installed as %s" % NEWEST, _launcher.installed_version() == NEWEST)
-			_check("game program unpacked", FileAccess.file_exists(GAME + "/SurfGame.exe"))
+			_check("game program unpacked", FileAccess.file_exists(GAME + "/Surfside.exe"))
 			_check("version file unpacked", FileAccess.file_exists(GAME + "/version.txt"))
 			_check("download removed after install", not FileAccess.file_exists("user://download.zip"))
 			_check("Play is on once the game is installed", not _launcher._play_button.disabled)
 			_stage = 2
 		2:
-			var head := FileAccess.get_file_as_bytes(GAME + "/SurfGame.exe").slice(0, 2)
+			var head := FileAccess.get_file_as_bytes(GAME + "/Surfside.exe").slice(0, 2)
 			_check("installed program is a Windows executable (MZ header)", head == PackedByteArray([0x4D, 0x5A]))
 			_check("is_newer: 0.2.0 over 0.1.0", _launcher.is_newer("0.2.0", "0.1.0"))
 			_check("is_newer: 0.10.0 over 0.9.0", _launcher.is_newer("0.10.0", "0.9.0"))

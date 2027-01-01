@@ -1,7 +1,7 @@
 class_name Net
 extends Node
-## Multiplayer for Surf Game. One player hosts: their game is the server (peer id 1), and
-## friends join it by IP address. Every player moves on their own machine. About 20 times a
+## Multiplayer for Surfside. One player hosts: their game is the server (peer id 1), and
+## friends join it with an invite code (see invite_code.gd). Every player moves on their own machine. About 20 times a
 ## second each player sends its position and heading, and the server passes them on to the
 ## others. Course changes, joins, leaves and finish times go the same way.
 ## The server keeps every player's best time on each course, and decides when the lead changes
@@ -59,7 +59,7 @@ func host(port: int, player_name: String) -> int:
 	my_name = clean_name(player_name)
 	names = {1: my_name}
 	bests = {1: _main.local_bests()}
-	status_changed.emit("Hosting on port %d" % port)
+	status_changed.emit("Hosting. Share your invite code from the lobby.")
 	return OK
 
 
@@ -134,7 +134,7 @@ func _on_connected_to_server() -> void:
 
 func _on_connection_failed() -> void:
 	leave()
-	connection_lost.emit("Could not reach the host. Check the IP address and port.")
+	connection_lost.emit("Could not reach the host. Check the invite code and try again.")
 
 
 func _on_server_disconnected() -> void:

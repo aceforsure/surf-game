@@ -1,11 +1,15 @@
 class_name RemotePlayer
 extends Node3D
-## Another player's surfer. Positions arrive about 20 times a second, so every frame we ease
-## towards the latest one instead of jumping. The player's name floats above the head.
+## Another player's surfer. Positions arrive about 20 times a second and can bunch up or arrive late.
+## So we keep the last few snapshots, each stamped with its arrival time, and draw the player a short
+## moment (RENDER_DELAY) behind the newest one, blending between the two snapshots around that moment.
+## The result is smooth movement even with uneven network timing. The player's name floats above the head.
+
+const RENDER_DELAY := 0.1      # seconds behind the newest snapshot; covers a late packet
+const MAX_SNAPSHOTS := 12
 
 var display_name := "Surfer"
-var _target_pos := Vector3.ZERO
-var _target_yaw := 0.0
+var _snaps: Array = []         # each entry: [arrival time in seconds, position, yaw]
 var _tag: Label3D
 
 
@@ -34,21 +38,49 @@ func set_display_name(new_name: String) -> void:
 
 ## Puts the player straight at a position, for the first frame after it appears.
 func snap_to(pos: Vector3, yaw: float) -> void:
+	_snaps.clear()
+	_snaps.append([_now(), pos, yaw])
+	_apply(pos, yaw)
+
+
+## Called each time a new position arrives from the network.
+func set_target(pos: Vector3, yaw: float) -> void:
+	_snaps.append([_now(), pos, yaw])
+	while _snaps.size() > MAX_SNAPSHOTS:
+		_snaps.pop_front()
+
+
+func _process(_delta: float) -> void:
+	if _snaps.is_empty():
+		return
+	var render_time := _now() - RENDER_DELAY
+	var first: Array = _snaps[0]
+	var last: Array = _snaps[_snaps.size() - 1]
+	if render_time <= first[0]:
+		_apply(first[1], first[2])
+		return
+	if render_time >= last[0]:
+		_apply(last[1], last[2])   # no newer packet yet: hold the latest position
+		return
+	for i in range(_snaps.size() - 1):
+		var a: Array = _snaps[i]
+		var b: Array = _snaps[i + 1]
+		if render_time >= a[0] and render_time <= b[0]:
+			var span: float = b[0] - a[0]
+			var t: float = 1.0 if span < 0.0001 else (render_time - a[0]) / span
+			var pos: Vector3 = (a[1] as Vector3).lerp(b[1], t)
+			var yaw: float = lerp_angle(a[2], b[2], t)
+			_apply(pos, yaw)
+			return
+
+
+func _apply(pos: Vector3, yaw: float) -> void:
 	global_position = pos
 	rotation.y = yaw
-	_target_pos = pos
-	_target_yaw = yaw
 
 
-func set_target(pos: Vector3, yaw: float) -> void:
-	_target_pos = pos
-	_target_yaw = yaw
-
-
-func _process(delta: float) -> void:
-	var t := clampf(delta * 14.0, 0.0, 1.0)
-	global_position = global_position.lerp(_target_pos, t)
-	rotation.y = lerp_angle(rotation.y, _target_yaw, t)
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 func _show_on_main_layer(node: Node) -> void:

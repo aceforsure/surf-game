@@ -10,12 +10,15 @@ config_version=5
 
 [application]
 
+config/icon="res://art/icon.png"
+
 config/name="Surf Launcher"
-config/description="Downloads and starts Surf Game, with automatic updates."
+config/description="Downloads and starts Surfside, with automatic updates."
 run/main_scene="res://launcher.tscn"
 config/features=PackedStringArray("4.4")
 
 [display]
 
-window/size/viewport_width=640
-window/size/viewport_height=440
+window/size/viewport_width=960
+window/size/viewport_height=600
+window/size/resizable=false

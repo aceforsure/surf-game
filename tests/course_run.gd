@@ -8,8 +8,9 @@ extends SceneTree
 const TICKS_PER_SEC := 128.0
 const WAYPOINT_RADIUS := 12.0      # metres: move to the next route point inside this range
 const MAX_RUN_SEC := 240.0
-const MAP_LABELS := ["Sunny Shore", "Jungle Run"]
+const MAP_LABELS := ["Surfer's Paradise"]
 const DEBUG_TRACE := false          # print the bot's position every half second
+const GLIDE_ONLY := true            # the course is glided: the bot never presses W, A, D or jump
 
 var _main
 var _player: SurfPlayer
@@ -64,10 +65,12 @@ func _physics_process(_delta: float) -> bool:
 
 	_check_roofs()
 	_drive()
-	if DEBUG_TRACE and _start_tick >= 0 and (_tick - _start_tick) % 64 == 0:
-		var t := float(_tick - _start_tick) / TICKS_PER_SEC
+	if DEBUG_TRACE and _tick % 64 == 0:
 		var v := _player.velocity
-		print("trace t=%.1f pos=(%.1f, %.1f, %.1f) speed=%.1f m/s grounded=%s wp=%d/%d" % [t, pos.x, pos.y, pos.z, Vector2(v.x, v.z).length(), _player.is_on_floor(), _wp, _main.route.size()])
+		var t := float(_tick) / TICKS_PER_SEC
+		print("trace tick=%d t=%.1f run=%s pos=(%.2f, %.2f, %.2f) vel=(%.2f, %.2f, %.2f) speed=%.1f m/s floor=%s surf=%s side=%s slides=%d wp=%d/%d" % [_tick, t, str(_main._run_running), pos.x, pos.y, pos.z, v.x, v.y, v.z, Vector2(v.x, v.z).length(), str(_player.is_on_floor()), str(_player.is_surfing()), str(_player.is_on_sideways()), _player.get_slide_collision_count(), _wp, _main.route.size()])
+		if _tick > 128 * 60:
+			quit(0)   # stop after a minute of game time, so the trace is written out
 	return false
 
 
@@ -125,6 +128,17 @@ func _drive() -> void:
 
 	# Forward on the yaw is (-sin yaw, -cos yaw), so yaw = heading + PI.
 	_player.rotation.y = steer + PI
+	if GLIDE_ONLY:
+		# The course is glided: no W after the start, no A or D, no jumps. Only the nose (set above) is
+		# steered. The run clock starts when the rider leaves the start platform, so the bot steps off
+		# it with W first, then lets go.
+		for key in ["move_back", "move_left", "move_right", "jump"]:
+			Input.action_release(key)
+		if _start_tick < 0:
+			Input.action_press("move_forward")
+		else:
+			Input.action_release("move_forward")
+		return
 	if _player.is_on_sideways():
 		# Riding a sideways wall: hold the strafe key that pushes into the wall, and no forward,
 		# so you stay on the wall.

@@ -2,9 +2,9 @@
 """Builds an update for the launcher: a Windows program plus its version file.
 
 Steps:
-  1. Exports the game to build/SurfGame.exe with Godot (set GODOT to the Godot 4.x program if
+  1. Exports the game to build/Surfside.exe with Godot (set GODOT to the Godot 4.x program if
      `godot` is not on the PATH). The export needs the Windows export template installed.
-  2. Packs SurfGame.exe and version.txt into dist/SurfGame-<version>.zip.
+  2. Packs Surfside.exe and version.txt into dist/Surfside-<version>.zip.
   3. Writes dist/latest.json (the manifest the launcher reads) and dist/bad.json (a test
      manifest with a wrong checksum, for the launcher's refusal test).
 
@@ -41,7 +41,7 @@ def main() -> None:
     godot = os.environ.get("GODOT", "godot")
     build = os.path.join(ROOT, "build")
     os.makedirs(build, exist_ok=True)
-    exe_path = os.path.join(build, "SurfGame.exe")
+    exe_path = os.path.join(build, "Surfside.exe")
     result = subprocess.run(
         [godot, "--headless", "--path", ROOT, "--export-release", EXPORT_PRESET, exe_path],
         capture_output=True, text=True,
@@ -51,10 +51,10 @@ def main() -> None:
 
     dist = os.path.join(ROOT, "dist")
     os.makedirs(dist, exist_ok=True)
-    zip_name = f"SurfGame-{version}.zip"
+    zip_name = f"Surfside-{version}.zip"
     zip_path = os.path.join(dist, zip_name)
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(exe_path, "SurfGame.exe")
+        z.write(exe_path, "Surfside.exe")
         z.write(os.path.join(ROOT, "version.txt"), "version.txt")
 
     sha = sha256_of(zip_path)
@@ -72,7 +72,7 @@ def main() -> None:
         json.dump(bad, f, indent=2)
         f.write("\n")
 
-    print(f"Packed SurfGame.exe and version.txt into {zip_path}")
+    print(f"Packed Surfside.exe and version.txt into {zip_path}")
     print(f"Version {version}, SHA-256 {sha}")
 
 

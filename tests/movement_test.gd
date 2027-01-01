@@ -99,10 +99,11 @@ func _physics_process(_delta: float) -> bool:
 					_check(_air_peak > _takeoff_speed + 20.0, "air strafing gains speed",
 						"takeoff=%.1f u/s peak_in_air=%.1f u/s" % [_takeoff_speed, _air_peak])
 					_begin(4)
-		4:  # surf ramp 1: start 0.4 m above the slope, no input
+		4:  # surf plane 1: start just off the inner face of the left channel slab, no input
 			if _t == 1:
-				# Just above the surface at the middle of ramp 1 (route point 0 is that midpoint).
-				_player.teleport_to((_main.route[0] as Vector3) + Vector3(0.0, 0.3, 0.0))
+				# Route point 0 is the first vee's midpoint. The left slab's centre sits at (-2.08, +2.16)
+				# from it, and its inner face leans out at 50 degrees; start 0.3 m off that face.
+				_player.teleport_to((_main.route[0] as Vector3) + Vector3(-1.70, 2.48, 0.0))
 				_min_y = INF
 			if _t == 60:
 				var s := _player.get_speed_units()

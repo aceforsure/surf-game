@@ -1,6 +1,6 @@
-# Surf Launcher
+# Surfside Launcher
 
-Downloads and starts Surf Game. It checks the update address for a newer version, downloads the
+Downloads and starts Surfside. It checks the update address for a newer version, downloads the
 game zip, checks its SHA-256 checksum, unpacks it, and starts the game.
 
 ## Before you start

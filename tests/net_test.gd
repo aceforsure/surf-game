@@ -5,14 +5,14 @@ extends SceneTree
 ## The script removes any saved best times first, so every run here is a first run on its course.
 ## Each process prints PASS / FAIL lines and exits with the number of failures.
 ##
-## Expected lead changes on Jungle Run (course 1):
+## Expected lead changes on Surfer's Paradise (course 0):
 ##   client 80 s  -> first time, takes the lead
 ##   host   70 s  -> beats it, takes the lead
 ##   client 90 s  -> slower than its own 80 s, no lead change
 
 const PORT := 7788
 const TIMEOUT_SEC := 40.0
-const JUNGLE := 1
+const JUNGLE := 0   # the only course
 
 var _role := "host"
 var _main

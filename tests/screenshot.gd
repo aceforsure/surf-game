@@ -20,13 +20,11 @@ func _initialize() -> void:
 	_cam = Camera3D.new()
 	_cam.fov = 60.0
 	root.add_child(_cam)
-	for m in [0, 1]:
+	for m in [0]:
 		for v in ["start", "mid", "far"]:
 			_jobs.append({"map": m, "view": v})
 	_jobs.append({"map": 0, "view": "wall"})     # close-up of a sideways lattice face
-	_jobs.append({"map": 0, "view": "tunnel"})   # inside a roofed run-out on Sunny Shore
-	_jobs.append({"map": 1, "view": "tunnel"})   # inside a covered log bridge on Jungle Run
-	_jobs.append({"map": 1, "view": "board"})
+	_jobs.append({"map": 0, "view": "tunnel"})   # inside a roofed run-out on Surfer's Paradise
 	_jobs.append({"map": 0, "view": "menu"})   # last, because the menu stays open
 
 
@@ -63,7 +61,7 @@ func _process(_delta: float) -> bool:
 			# Sample rows, to check the layout: the current course is highlighted and rows are sorted by it.
 			# Stop the game refreshing the board, so these sample rows stay on screen.
 			_main._board_refresh_left = 1000.0
-			_main._scoreboard.show_board(["Sunny Shore", "Jungle Run"], 1, [
+			_main._scoreboard.show_board(["Surfer's Paradise"], 0, [
 				{"name": "You", "bests": {0: 63.04, 1: 77.71}, "me": true},
 				{"name": "Alex", "bests": {0: 61.2}, "me": false},
 				{"name": "Sam", "bests": {1: 70.5}, "me": false},
@@ -129,4 +127,4 @@ func _mesh_normal(body: Node3D) -> Vector3:
 
 
 func _key(index: int) -> String:
-	return "sunny" if index == 0 else "jungle"
+	return "sunny"

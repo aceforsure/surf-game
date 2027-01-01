@@ -1,5 +1,5 @@
 extends SceneTree
-## Sideways surf check on Sunny Shore. The player starts in the air beside a sideways face,
+## Sideways surf check on Surfer's Paradise. The player starts in the air beside a sideways face,
 ## moving along it, and holds A or D into the face. It should stay on the face and fall slowly
 ## (gravity is cut). Letting go should make it glide off, and the run should restart from the start.
 ##   /home/claude/godot-bin --headless --path . --script res://tests/sideways_test.gd
@@ -49,10 +49,10 @@ func _physics_process(_delta: float) -> bool:
 			return true
 		_player.glided_off_sideways.connect(_on_glide)
 		if not _find_face():
-			_check("sideways face found on Sunny Shore", false)
+			_check("sideways face found on Surfer's Paradise", false)
 			quit(_failures)
 			return true
-		_check("sideways face found on Sunny Shore", true)
+		_check("sideways face found on Surfer's Paradise", true)
 		_start_hold()
 		return false
 
