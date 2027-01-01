@@ -16,8 +16,8 @@ const COYOTE_SEC := 0.12              # coyote time: a jump still fires this lon
 const JUMP_BUFFER_SEC := 0.0        # Source has no jump buffer: jump only fires on the tick the key is pressed (set > 0 to forgive early presses)
 const M_YAW_DEG := 0.022             # CS m_yaw
 const FALL_RESET_SEC := 2.0          # falling this long in a row, with nothing under or beside us, resets to the checkpoint
-const HOLD_SEC := 0.35               # a respawn waits at least this long, so a key still held down doesn't throw you straight back in
-const VIEW_FOV := Vector2(100.0, 116.0)   # degrees across the screen, at a standstill and at full speed
+const LAUNCH_MIN := 1.2              # m/s upwards that is always left alone, so the kick at a ramp's end still works
+const VIEW_FOV := Vector2(98.0, 106.0)   # degrees across the screen, at a standstill and at full speed
 const VIEW_LEAN_DEG := 3.5
 const THIRD_PERSON_OFFSET := Vector3(0.0, 0.3, 2.8)   # camera position behind the eyes in third person (metres)
 
@@ -31,6 +31,10 @@ const THIRD_PERSON_OFFSET := Vector3(0.0, 0.3, 2.8)   # camera position behind t
 @export var friction := 4.0           # sv_friction
 @export var stop_speed_u := 100.0     # sv_stopspeed
 @export var max_velocity_u := 2000.0  # sv_maxvelocity
+
+@export var cruise_speed_u := 540.0    # above this, air drag eases the speed back down. It is soft: a good line still goes faster
+@export var launch_keep := 0.6          # share of the upward speed kept when you fly off a ramp going up it
+@export var cruise_drag := 1.5         # share of the speed above cruise lost per second
 
 @export var auto_bhop := false         # hold Space to keep bunny-hopping (easy). Off = tap on each landing, like KZ
 
@@ -51,9 +55,6 @@ var _surfing := false
 var _fall_time := 0.0                # seconds of falling in a row with no contact
 var third_person := false            # Q toggles: first person (crosshair only) or the surfer seen from behind
 var ramp := -1                       # index of the last ramp touched, -1 before the first
-var _held := false                   # waiting in the air after a respawn, until a movement key is pressed
-var _held_velocity := Vector3.ZERO
-var _held_time := 0.0
 var _lean_to := 0.0                  # which way the face under us leans, for the camera
 var _lean := 0.0
 var _ground_up := Vector3.UP         # normal of the surface under the board
@@ -102,24 +103,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## First person only: the view widens with speed and leans a little with the ramp.
 func _process(delta: float) -> void:
-	var k := clampf((get_speed_units() - 450.0) / 750.0, 0.0, 1.0)
+	var k := clampf((get_speed_units() - 400.0) / 400.0, 0.0, 1.0)
 	camera.fov = lerpf(camera.fov, lerpf(VIEW_FOV.x, VIEW_FOV.y, k), 1.0 - exp(-4.0 * delta))
 	_lean = lerpf(_lean, _lean_to * VIEW_LEAN_DEG if is_surfing() else 0.0, 1.0 - exp(-6.0 * delta))
 	camera.rotation.z = deg_to_rad(_lean)
 	if third_person:
+		_model.spray(is_surfing())
 		_model.lie_on(global_basis.inverse() * _ground_up, 1.0 - exp(-10.0 * delta))
 
 
 func _physics_process(delta: float) -> void:
-	if _held:
-		_held_time += delta
-		for key in ["move_left", "move_right", "move_forward", "jump"]:
-			if _held_time > HOLD_SEC and Input.is_action_pressed(key):
-				_held = false
-		if _held:
-			_last_yaw = rotation.y
-			return
-		velocity = _held_velocity
 	# Yaw rate this tick (rad/s). Positive is a turn to the left in Godot.
 	var yaw_rate := wrapf(rotation.y - _last_yaw, -PI, PI) / maxf(delta, 0.0001)
 	_last_yaw = rotation.y
@@ -168,6 +161,14 @@ func _physics_process(delta: float) -> void:
 			var turn_scale := minf(absf(yaw_rate) / 2.0, 1.0)
 			velocity += horiz.normalized() * air_turn_gain_u * UNIT * turn_scale * delta
 
+	# Not in Source: without it a long descent only ever gets faster.
+	var level := Vector2(velocity.x, velocity.z)
+	var cruise := cruise_speed_u * UNIT
+	if not grounded and level.length() > cruise:
+		level *= (cruise + (level.length() - cruise) * exp(-cruise_drag * delta)) / level.length()
+		velocity.x = level.x
+		velocity.z = level.y
+
 	# Source clamps each axis to sv_maxvelocity separately.
 	var max_vel := max_velocity_u * UNIT
 	velocity.x = clampf(velocity.x, -max_vel, max_vel)
@@ -186,6 +187,7 @@ func _physics_process(delta: float) -> void:
 			velocity -= n * into
 
 	# Surfing = touching a steep plane (not walkable) this tick. Used for the surf sound.
+	var was_surfing := _surfing
 	_surfing = false
 	_ground_up = Vector3.UP
 	for i in get_slide_collision_count():
@@ -198,6 +200,10 @@ func _physics_process(delta: float) -> void:
 			var body := hit.get_collider() as Node
 			if body and body.has_meta("ramp"):
 				ramp = body.get_meta("ramp")
+
+	# Riding up a face and off it throws you upwards. Keep only part of that, once, as you leave.
+	if was_surfing and not _surfing and not jumped and velocity.y > LAUNCH_MIN:
+		velocity.y = LAUNCH_MIN + (velocity.y - LAUNCH_MIN) * launch_keep
 
 	if not grounded or jumped:
 		velocity.y -= gravity_u * UNIT * 0.5 * delta
@@ -284,24 +290,7 @@ func get_speed_units() -> float:
 	return Vector2(velocity.x, velocity.z).length() / UNIT
 
 
-## Puts the player in the air on the way to a ramp, facing along vel, and waits for a movement key.
-## Then they fly on with that speed, so a retry starts at racing pace.
-func hold_at(pos: Vector3, vel: Vector3) -> void:
-	teleport_to(pos)
-	rotation.y = atan2(-vel.x, -vel.z)
-	_last_yaw = rotation.y
-	head.rotation.x = deg_to_rad(-9.0)
-	_held = true
-	_held_time = 0.0
-	_held_velocity = vel
-
-
-func is_held() -> bool:
-	return _held
-
-
 func teleport_to(pos: Vector3) -> void:
-	_held = false
 	global_position = pos
 	velocity = Vector3.ZERO
 	_jump_buffer = 0.0

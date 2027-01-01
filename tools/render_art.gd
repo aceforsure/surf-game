@@ -49,7 +49,7 @@ func _process(_delta: float) -> bool:
 		_surfer = Node3D.new()
 		_model = SurferModel.new()
 		_surfer.add_child(_model)
-		_surfer.add_child(_spray())
+		_model.spray(true)
 		root.add_child(_surfer)
 		_aim()
 		return false
@@ -102,38 +102,3 @@ func _view(job: PackedStringArray) -> void:
 	_cam.fov = float(job[8])
 	_cam.position = (f["ref"] as Vector3) - SurfCourse.dir(f["heading"]) * float(job[4]) + Vector3.UP * float(job[5])
 	_cam.rotation = Vector3(deg_to_rad(float(job[7])), deg_to_rad(float(f["heading"]) + float(job[6])), 0.0)
-
-
-## Water thrown up by the board's tail.
-func _spray() -> GPUParticles3D:
-	var p := GPUParticles3D.new()
-	p.amount = 900
-	p.lifetime = 0.9
-	p.preprocess = 0.9
-	p.local_coords = true
-	p.position = Vector3(0.0, 0.05, 0.75)
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.22, 0.02, 0.35)
-	pm.direction = Vector3(-0.35, 0.42, 1.0)
-	pm.spread = 15.0
-	pm.initial_velocity_min = 3.0
-	pm.initial_velocity_max = 8.5
-	pm.gravity = Vector3(0.0, -6.5, 0.0)
-	pm.scale_min = 0.25
-	pm.scale_max = 1.3
-	p.process_material = pm
-	var drop := SphereMesh.new()
-	drop.radius = 0.016
-	drop.height = 0.032
-	drop.radial_segments = 8
-	drop.rings = 4
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.86, 0.97, 1.0)
-	m.roughness = 0.05
-	m.emission_enabled = true
-	m.emission = Color(0.5, 0.75, 0.85)
-	m.emission_energy_multiplier = 0.25
-	drop.material = m
-	p.draw_pass_1 = drop
-	return p

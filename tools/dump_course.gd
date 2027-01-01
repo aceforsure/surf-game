@@ -8,7 +8,7 @@ func _initialize() -> void:
 	for r in l["ramps"]:
 		var frames := []
 		for f in r["frames"]:
-			frames.append({"ref": _v(f["ref"]), "heading": f["heading"], "low": _v(SurfCourse.face_point(f, r["face"], 0.0)), "high": _v(SurfCourse.face_point(f, r["face"], 1.0))})
+			frames.append({"ref": _v(f["ref"]), "heading": f["heading"], "low": _v(SurfCourse.face_point(f, r["face"], 0.0)), "high": _v(SurfCourse.face_point(f, r["face"], f["top"]))})
 		(out["ramps"] as Array).append({"side": r["side"], "kind": r["kind"], "frames": frames})
 	var file := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
 	file.store_string(JSON.stringify(out))

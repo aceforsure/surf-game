@@ -19,7 +19,7 @@ The first start builds Godot's import cache, so it can take a few seconds.
 One player hosts, and the others join with an invite code.
 
 - **Host:** open the lobby (it opens at start, or press **L**), enter your name and press **Host a game**.
-  Your invite code appears. Press **Copy** and send it to your friends.
+  Your invite code is in the lobby from the start, on screen while you host, and in the Esc menu with a **Copy** button.
 - **Join:** paste the invite code into the box in the lobby and press **Join**.
 - **Over the internet:** install [Tailscale](https://tailscale.com) (free) on both computers and sign in
   to the same account. The invite code then uses your Tailscale address, which works from anywhere.
@@ -43,7 +43,6 @@ best times that the server has received during the session.
 | W | Run off the start deck |
 | Space | Jump |
 | R | Restart from the start deck |
-| E | Drop back in at your last ramp |
 | Q | First person (crosshair only) or third person |
 | Tab (hold) | Best times |
 | L | Lobby (host, join, solo) |
@@ -52,15 +51,14 @@ best times that the server has received during the session.
 | - / = | Mouse sensitivity |
 | B | Auto bunny-hop |
 | M, [ and ] | Music on or off, quieter, louder |
-| Esc | Show the controls and free the mouse |
+| Esc | Menu: resume, invite friends, back to the lobby, quit, and the controls |
 
 In the air, hold A or D and turn the mouse the same way to gain a little speed.
 
 ## Course
 
-**Surfer's Paradise** is sixteen single ramps down a canyon on an island, about 25 seconds for a clean run.
-Ramps stand on alternating sides with gaps of 6 to 26 m between them. Touching the sand, or coming to a stop
-on a ramp, is a wipeout: you hang in the air before your last ramp until you press a key, then drop in at speed.
+**Surfer's Paradise** is nineteen single ramps down a canyon on an island, about 45 seconds for a clean run.
+Touching the sand, or coming to a stop on a ramp, ends the run: you start over from the deck with a fresh clock.
 
 ### Changing the course
 
@@ -99,19 +97,20 @@ then **Run anyway**. If Windows blocks the files after unzipping, right-click th
 
 ## Project layout
 
-- `scripts/main.gd` scene root: map loading, lighting, graphics levels, music, input, wipeouts, multiplayer hookup
+- `scripts/main.gd` scene root: map loading, lighting, graphics levels, music, input, falls, multiplayer hookup
 - `scripts/surf_player.gd` the Source-style movement
-- `scripts/surf_course.gd` the ramps: layout, respawn points and collision. `ramp_look.gd` paints them
+- `scripts/surf_course.gd` the ramps: layout and collision. `ramp_look.gd` paints them
 - `scripts/island.gd` ground, sea, stream, waterfalls and plants, from `art/island/island.res`. `flora.gd` builds the plants
 - `scripts/scenery.gd` decks, bunting, and beach life, from the parts in `beach_props.gd`, `beach_sea.gd` and `prop_kit.gd`
 - `scripts/surfer_model.gd` the surfer
 - `scripts/net.gd`, `remote_player.gd`, `invite_code.gd` multiplayer
 - `scripts/lobby.gd`, `hud.gd`, `scoreboard.gd` screens
 - `shaders/` ground, ramps, plants, sea, stream, waterfall and sky
-- `tools/` baking the island, packing an update, and `render_art.gd` for the launcher's pictures
+- `tools/` baking the island, packing an update, and `render_art.gd` for the launcher's pictures. `make_song.py` makes the song and water sounds
 - `SurfsideLauncher/` the launcher, its own Godot project
 
 Cliff and grass textures are CC0 from ambientCG (`art/textures/CREDITS.txt`). Fonts are Montserrat and DM Sans (OFL).
+The song and water sounds were made with the GeneralUser GS SoundFont by S. Christian Collins.
 
 ## Running the checks
 

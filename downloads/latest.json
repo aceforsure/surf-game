@@ -1,13 +1,29 @@
 {
-  "version": "0.9.0",
-  "url": "https://raw.githubusercontent.com/aceforsure/surf-game/main/downloads/Surfside-0.9.0.zip",
-  "sha256": "52bf6299a5341ed57f4c50667bf7231f903d71e30d3d311c6c4c940d85d6a05c",
+  "version": "0.10.0",
+  "url": "https://raw.githubusercontent.com/aceforsure/surf-game/main/downloads/Surfside-0.10.0.zip",
+  "sha256": "ed5708064ccb4c0adacce4fa72a43b901a0074a395bd7f009fafd96a5a064252",
   "notes": "",
   "launcher": {
-    "version": "1.0.0",
+    "version": "1.0.1",
     "url": "https://github.com/aceforsure/surf-game/raw/main/downloads/SurfsideLauncher-Windows.zip"
   },
   "news": [
+    {
+      "version": "0.10.0",
+      "title": "Twists and turns",
+      "body": "A longer, twistier course at a calmer pace. Fall, and you start over from the top.",
+      "points": [
+        "Nineteen ramps with big sweeping turns both ways, quick switches, and bigger jumps near the end. Plan on about 45 seconds.",
+        "Slower: top speed is about half what it was, and flying off the top of a ramp no longer shoots you away.",
+        "Fixed: you could catch on an invisible edge inside a ramp and stop dead, mostly near the end.",
+        "A fall sends you back to the start with a fresh clock. No checkpoints.",
+        "The first ramp now flows straight on from the start deck, through a gate.",
+        "A new ukulele song with lap steel guitar, and the sound of water under your board.",
+        "Esc opens a menu: resume, invite friends, back to the lobby, or quit.",
+        "Your invite code shows in the lobby right away, and on screen while you host.",
+        "The speed readout and the A and D signs are gone."
+      ]
+    },
     {
       "version": "0.9.0",
       "title": "One ramp at a time",

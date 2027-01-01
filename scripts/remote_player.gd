@@ -62,6 +62,7 @@ func _physics_process(delta: float) -> void:
 			nearest = from.distance_to(hit["position"])
 			normal = hit["normal"]
 	_model.lie_on(global_basis.inverse() * normal, 1.0 - exp(-10.0 * delta))
+	_model.spray(nearest < INF and normal.y < SurfPlayer.WALKABLE_NORMAL_Y)
 
 
 func _process(_delta: float) -> void:

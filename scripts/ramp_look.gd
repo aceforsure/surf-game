@@ -1,12 +1,10 @@
 class_name RampLook
 extends RefCounted
-## What the ramps look like: painted decks, rounded rails, timber legs down to the sand, and big A / D
-## signs on the first few. Collision comes from SurfCourse, so nothing here affects how it rides.
+## What the ramps look like: painted decks, rounded rails and timber legs down to the sand. Collision comes from SurfCourse, so nothing here affects how it rides.
 
 const RAIL := 0.16
 const RAIL_SIDES := 10
 const LEG := 0.20
-const SIGNED_RAMPS := 4       # the first ramps carry a sign with the key to hold
 
 const ORANGE := {"paint": Color(1.0, 0.33, 0.06), "paint_low": Color(0.93, 0.07, 0.20), "stripe": Color(1.0, 0.66, 0.10), "rail": Color(1.0, 0.86, 0.35)}
 const TEAL := {"paint": Color(0.0, 0.58, 0.66), "paint_low": Color(0.04, 0.22, 0.62), "stripe": Color(0.10, 0.80, 0.70), "rail": Color(0.45, 0.95, 0.88)}
@@ -37,8 +35,6 @@ static func build(root: Node3D, ramp: Dictionary) -> void:
 	if is_frame:
 		_add(home, _tube(rows, 2), _rail(Color(1.0, 0.98, 0.94)))
 	_legs(home, ramp, rows)
-	if int(ramp["index"]) < SIGNED_RAMPS:
-		_sign(home, ramp, look)
 	MapKit.merge_meshes(home, 1000.0)
 
 
@@ -98,7 +94,7 @@ static func _sheet(frames: Array, rows: Array[PackedVector3Array], a: int, b: in
 			n = -n
 		for k in 2:
 			st.set_normal(n)
-			st.set_uv(Vector2(float(k), float(frames[i]["at"])))
+			st.set_uv(Vector2(float(k) * (float(frames[i]["top"]) if width > 1.0 else 1.0), float(frames[i]["at"])))
 			st.set_tangent(Plane(across, 1.0))
 			st.add_vertex(pa if k == 0 else pb)
 	for i in rows.size() - 1:
@@ -203,34 +199,3 @@ static func _beam(home: Node3D, a: Vector3, b: Vector3, radius: float, mat: Mate
 	var up := (a - b).normalized()
 	var x := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 	mi.transform = Transform3D(Basis(x, up, x.cross(up)), (a + b) * 0.5)
-
-
-## A round board at the ramp's leading end with the key to hold.
-static func _sign(home: Node3D, ramp: Dictionary, look: Dictionary) -> void:
-	var f: Dictionary = ramp["frames"][0]
-	var toward: Vector3 = f["toward"]
-	var back := -SurfCourse.dir(f["heading"])
-	var at := SurfCourse.face_point(f, ramp["face"], 1.0) + toward * 0.6 + Vector3.UP * 1.7 + back * 0.2
-	var basis := Basis(Vector3.UP.cross(back).normalized(), Vector3.UP, back)
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.25
-	disc.bottom_radius = 1.25
-	disc.height = 0.16
-	var board := _add(home, disc, _rail(Color(1.0, 0.98, 0.94)))
-	board.transform = Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5), at)
-	var disc2 := CylinderMesh.new()
-	disc2.top_radius = 1.08
-	disc2.bottom_radius = 1.08
-	disc2.height = 0.20
-	var m := _rail(look["paint"])
-	var board2 := _add(home, disc2, m)
-	board2.transform = Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5), at)
-	var text := Label3D.new()
-	text.text = "D" if float(ramp["side"]) > 0.0 else "A"
-	text.font_size = 220
-	text.pixel_size = 0.0075
-	text.outline_size = 30
-	text.outline_modulate = Color(0.1, 0.05, 0.1, 0.85)
-	text.transform = Transform3D(basis, at + back * 0.13)
-	home.add_child(text)
-	_beam(home, at, SurfCourse.face_point(f, ramp["face"], 1.0) + toward * 0.6 + Vector3.DOWN * 0.8, 0.10, _timber())

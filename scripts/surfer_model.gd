@@ -12,6 +12,7 @@ const DECK := 0.085           # m: top of the board where the feet stand
 
 
 var _rider: Node3D
+var _water: GPUParticles3D
 var _up := Vector3.UP          # the surface normal the board lies on now, in the parent's space
 
 
@@ -21,6 +22,11 @@ func lie_on(normal: Vector3, blend: float = 1.0) -> void:
 	var x := _up.cross(Vector3.BACK).normalized()
 	basis = Basis(x, _up, x.cross(_up))
 	_rider.rotation.z = clampf(-_up.x, -1.0, 1.0) * -LEAN_BACK
+
+
+## Turns the water behind the board on or off.
+func spray(on: bool) -> void:
+	_water.emitting = on
 
 
 func _ready() -> void:
@@ -53,6 +59,9 @@ func _ready() -> void:
 	var board_parts := SurferParts.new()
 	board_parts.add_surfboard("board_pink", "board_white", "fin")
 	board_parts.attach(board)
+	_water = _make_spray()
+	_water.emitting = false
+	add_child(_water)
 
 
 ## Bent legs, side-on to the board: the left foot in front, both feet across the deck.
@@ -157,3 +166,39 @@ func _build_head(p: SurferParts) -> void:
 	p.add_tube("bandana", [Vector3(0.012, 0.160, 0.145), Vector3(0.045, 0.150, 0.235), Vector3(0.030, 0.165, 0.320), Vector3(0.060, 0.150, 0.390)], [Vector2(0.012, 0.018), Vector2(0.008, 0.026), Vector2(0.007, 0.028), Vector2(0.004, 0.016)], 9, false, true, true, Vector2(1.0, 4.0))
 	p.add_tube("bandana", [Vector3(-0.012, 0.158, 0.145), Vector3(-0.030, 0.128, 0.225), Vector3(-0.050, 0.125, 0.300), Vector3(-0.030, 0.100, 0.350)], [Vector2(0.012, 0.018), Vector2(0.008, 0.024), Vector2(0.007, 0.025), Vector2(0.004, 0.014)], 9, false, true, true, Vector2(1.0, 4.0))
 	p.head_mode = false
+
+
+## Water thrown up by the board's tail.
+func _make_spray() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 420
+	p.lifetime = 0.9
+	p.preprocess = 0.9
+	p.visibility_aabb = AABB(Vector3(-8.0, -5.0, -3.0), Vector3(16.0, 10.0, 14.0))
+	p.local_coords = true
+	p.position = Vector3(0.0, 0.05, 0.75)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.22, 0.02, 0.35)
+	pm.direction = Vector3(-0.35, 0.42, 1.0)
+	pm.spread = 15.0
+	pm.initial_velocity_min = 3.0
+	pm.initial_velocity_max = 8.5
+	pm.gravity = Vector3(0.0, -6.5, 0.0)
+	pm.scale_min = 0.25
+	pm.scale_max = 1.3
+	p.process_material = pm
+	var drop := SphereMesh.new()
+	drop.radius = 0.016
+	drop.height = 0.032
+	drop.radial_segments = 8
+	drop.rings = 4
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.86, 0.97, 1.0)
+	m.roughness = 0.05
+	m.emission_enabled = true
+	m.emission = Color(0.5, 0.75, 0.85)
+	m.emission_energy_multiplier = 0.25
+	drop.material = m
+	p.draw_pass_1 = drop
+	return p

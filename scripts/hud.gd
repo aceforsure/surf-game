@@ -1,23 +1,27 @@
 class_name SurfHud
 extends CanvasLayer
-## On-screen HUD. While playing it shows only the timer, the best time, the speed, the crosshair and
-## the map name, so the screen stays clean. Escape opens the controls panel: every key, the settings
-## and the version. The course menu, the short messages and the number of players online live here too.
+## On-screen HUD. While playing it shows only the timer, the best time, the crosshair and the map name,
+## so the screen stays clean, plus the invite code while you host. Escape opens the menu: resume, invite
+## friends, back to the lobby, quit, and every key. The course menu, the short messages and the number of players online live here too.
 
 signal map_selected(index: int)
+signal resume_pressed
+signal invite_pressed
+signal lobby_pressed
+signal quit_pressed
 
 const MARGIN := 24.0
 const MAP_NAMES := ["Surfer's Paradise"]
-const KEY_COLOR := Color(1.0, 0.85, 0.3)
+const KEY_COLOR := Color(1.0, 0.72, 0.30)
+const MAIN_COLOR := Color(1.0, 0.36, 0.26)
 const CONTROLS := [
-	["WASD / arrows", "Move"],
+	["D", "Hold on an orange ramp"],
+	["A", "Hold on a teal ramp"],
+	["W", "Run"],
 	["Mouse", "Look"],
 	["Space", "Jump"],
-	["Hold A or D and turn", "Gain speed in the air"],
 	["R", "Restart"],
-	["E", "Checkpoint"],
 	["Q", "First or third person"],
-	["C", "Courses"],
 	["Hold Tab", "Scores"],
 	["L", "Lobby"],
 	["B", "Auto-hop"],
@@ -25,11 +29,16 @@ const CONTROLS := [
 	["M", "Pause music"],
 	["[ and ]", "Music volume"],
 	["G", "Graphics quality"],
-	["Esc", "Show or hide this panel"],
+	["F11", "Full screen"],
+	["Esc", "This menu"],
 ]
 
 var _timer_label: Label
-var _speed_label: Label
+var _code_label: Label
+var _menu_code: Label
+var _code_row: HBoxContainer
+var _invite_button: Button
+var _code := ""
 var _cross_label: Label
 var _map_label: Label
 var _online_label: Label
@@ -47,7 +56,6 @@ var _version := ""
 
 func _ready() -> void:
 	_timer_label = _make_label(56, Color(1.0, 0.95, 0.45), "0.000")
-	_speed_label = _make_label(40, Color.WHITE, "0 u/s")
 	_cross_label = _make_label(30, Color(1.0, 1.0, 1.0, 0.95), "+")
 	_map_label = _make_label(24, Color(1.0, 0.97, 0.9), "")
 	_map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -55,10 +63,13 @@ func _ready() -> void:
 	_online_label = _make_label(18, Color(0.9, 0.97, 1.0), "")
 	_online_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_pin_top_right(_online_label, MARGIN + 36.0)
+	_code_label = _make_label(20, KEY_COLOR, "")
+	_code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_pin_top_right(_code_label, MARGIN + 62.0)
 	_best_label = _make_label(24, Color(1.0, 0.9, 0.55), "")
 	_message = _make_label(34, Color.WHITE, "")
 	_message.visible = false
-	_status_label = _make_label(16, Color(1.0, 1.0, 1.0, 0.7), "Esc  controls")
+	_status_label = _make_label(16, Color(1.0, 1.0, 1.0, 0.7), "Esc  menu")
 	_build_menu()
 	_build_controls()
 	_refresh_info()
@@ -70,9 +81,6 @@ func _process(_delta: float) -> void:
 	_timer_label.position = Vector2(MARGIN, MARGIN)
 	var timer_h := _timer_label.get_combined_minimum_size().y
 	_best_label.position = Vector2(MARGIN + 4.0, MARGIN + timer_h - 6.0)
-
-	var speed_size := _speed_label.get_combined_minimum_size()
-	_speed_label.position = Vector2((vp.x - speed_size.x) * 0.5, vp.y - speed_size.y - 60.0)
 
 	var cross_size := _cross_label.get_combined_minimum_size()
 	_cross_label.position = Vector2((vp.x - cross_size.x) * 0.5, (vp.y - cross_size.y) * 0.5)
@@ -92,8 +100,7 @@ func _process(_delta: float) -> void:
 	_controls.position = (vp - controls_size) * 0.5
 
 
-func set_values(speed_u: float, time_s: float, finished: bool) -> void:
-	_speed_label.text = "%d u/s" % roundi(speed_u)
+func set_values(time_s: float, finished: bool) -> void:
 	_timer_label.text = "%.3f" % time_s
 	_timer_label.modulate = Color(0.5, 1.0, 0.6) if finished else Color.WHITE
 
@@ -109,7 +116,17 @@ func set_version(version: String) -> void:
 
 ## Shows how many players are in the game. Blank when playing alone.
 func set_online(on: bool, count: int) -> void:
+	_invite_button.disabled = on and _code == ""      # a guest can't open someone else's game
 	_online_label.text = "Players online: %d" % count if on else ""
+
+
+## The code friends join with, shown on screen and in the menu while hosting. Empty when not hosting.
+func set_invite_code(code: String) -> void:
+	_code = code
+	_code_label.text = "Invite code  %s" % code if code != "" else ""
+	_menu_code.text = code
+	_code_row.visible = code != ""
+	_invite_button.visible = code == ""
 
 
 ## Best run time for the current course. A negative value means no run has been finished yet.
@@ -131,6 +148,8 @@ func set_sensitivity(value: float) -> void:
 func set_controls_visible(on: bool) -> void:
 	_controls.visible = on and not _menu.visible
 	_status_label.visible = not _controls.visible
+	if _controls.visible:
+		_message.visible = false
 
 
 ## Flashes a short message in the upper middle of the screen. The newest message wins.
@@ -164,8 +183,8 @@ func _pin_top_right(label: Label, top: float) -> void:
 
 
 func _refresh_info() -> void:
-	_controls_info.text = "Auto-hop %s     Sensitivity %.2f     v%s" % [
-		"on" if _auto_bhop else "off", _sensitivity, _version]
+	_controls_info.text = "Sensitivity %.2f    Auto-hop %s    Version %s" % [
+		_sensitivity, "on" if _auto_bhop else "off", _version]
 
 
 func _build_controls() -> void:
@@ -173,26 +192,78 @@ func _build_controls() -> void:
 	_controls.add_theme_stylebox_override("panel", _panel_style())
 	_controls.visible = false
 	add_child(_controls)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 56)
+	_controls.add_child(columns)
 
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	_controls.add_child(box)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 330.0
+	left.add_theme_constant_override("separation", 12)
+	columns.add_child(left)
+	left.add_child(_plain_label("Menu", 32, Color.WHITE))
+	left.add_child(_menu_button("Resume", resume_pressed, MAIN_COLOR))
+	_invite_button = _menu_button("Invite friends", invite_pressed, Color(1.0, 1.0, 1.0, 0.14))
+	left.add_child(_invite_button)
+	_code_row = HBoxContainer.new()
+	_code_row.visible = false
+	_code_row.add_theme_constant_override("separation", 12)
+	left.add_child(_code_row)
+	var code_col := VBoxContainer.new()
+	code_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_code_row.add_child(code_col)
+	code_col.add_child(_plain_label("Invite code", 14, KEY_COLOR))
+	_menu_code = _plain_label("", 22, Color.WHITE)
+	code_col.add_child(_menu_code)
+	var copy := Button.new()
+	_style_button(copy, "Copy", Color(1.0, 1.0, 1.0, 0.14))
+	copy.custom_minimum_size = Vector2(84.0, 44.0)
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(_code)
+		copy.text = "Copied")
+	_code_row.add_child(copy)
+	left.add_child(_menu_button("Back to lobby", lobby_pressed, Color(1.0, 1.0, 1.0, 0.14)))
+	left.add_child(_menu_button("Quit game", quit_pressed, Color(1.0, 1.0, 1.0, 0.14)))
+	_controls_info = _plain_label("", 14, Color(0.75, 0.84, 0.92))
+	left.add_child(_controls_info)
 
-	var title := _plain_label("Controls", 32, KEY_COLOR)
-	box.add_child(title)
-
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 14)
+	columns.add_child(right)
+	right.add_child(_plain_label("Controls", 20, KEY_COLOR))
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 36)
-	grid.add_theme_constant_override("v_separation", 8)
-	box.add_child(grid)
+	grid.add_theme_constant_override("h_separation", 28)
+	grid.add_theme_constant_override("v_separation", 7)
+	right.add_child(grid)
 	for row in CONTROLS:
-		grid.add_child(_plain_label(row[0], 20, KEY_COLOR))
-		grid.add_child(_plain_label(row[1], 20, Color.WHITE))
+		grid.add_child(_plain_label(row[0], 17, Color.WHITE))
+		grid.add_child(_plain_label(row[1], 17, Color(0.84, 0.90, 0.96)))
 
-	_controls_info = _plain_label("", 18, Color(0.9, 0.97, 1.0))
-	box.add_child(_controls_info)
-	box.add_child(_plain_label("Esc to close. Click the game to play.", 16, Color(0.8, 0.92, 1.0)))
+
+func _menu_button(text: String, pressed: Signal, color: Color) -> Button:
+	var b := Button.new()
+	_style_button(b, text, color)
+	b.custom_minimum_size.y = 48.0
+	b.pressed.connect(func() -> void: pressed.emit())
+	return b
+
+
+func _style_button(b: Button, text: String, color: Color) -> void:
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 18)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var look := StyleBoxFlat.new()
+		look.bg_color = color.lightened(0.15) if state == "hover" else color
+		if state == "hover" and color.a < 1.0:
+			look.bg_color = Color(1.0, 1.0, 1.0, 0.24)
+		if state == "disabled":
+			look.bg_color = Color(1.0, 1.0, 1.0, 0.05)
+		look.set_corner_radius_all(9)
+		look.content_margin_left = 14.0
+		look.content_margin_right = 14.0
+		b.add_theme_stylebox_override(state, look)
 
 
 func _build_menu() -> void:
@@ -223,14 +294,14 @@ func _on_map_button(index: int) -> void:
 	map_selected.emit(index)
 
 
-## The blue panel with a gold border that the menus and the controls panel share.
+## The dark glass panel the menus share.
 func _panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.28, 0.46, 0.93)
-	style.border_color = Color(1.0, 0.78, 0.2)
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(22)
+	style.bg_color = Color(0.030, 0.085, 0.160, 0.94)
+	style.border_color = Color(1.0, 1.0, 1.0, 0.14)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(16)
+	style.set_content_margin_all(32)
 	return style
 
 

@@ -1,6 +1,6 @@
 class_name MapSunnyShore
 extends RefCounted
-## Surfer's Paradise. Sixteen single ramps run down a sandstone canyon, from a deck high on an island to
+## Surfer's Paradise. Nineteen single ramps run down a sandstone canyon, from a deck high on an island to
 ## a party on its beach. Orange ramps stand on the right (hold D), teal ones on the left (hold A).
 ##
 ## SurfCourse lays the ramps out and gives them collision, RampLook paints them, Island brings the world
@@ -16,8 +16,9 @@ static func build(root: Node3D) -> Dictionary:
 	for ramp in course["ramps"]:
 		SurfCourse.build_collision(root, ramp)
 		RampLook.build(root, ramp)
+	SurfCourse.build_rail_collision(root, top)
 	var finish := Scenery.build(root, course)
-	course["spawn"] = Vector3(0.0, top + 0.02, 4.5)
+	course["spawn"] = Vector3((SurfCourse.START_GATE.x + SurfCourse.START_GATE.y) * 0.5, top + 0.02, 4.0)
 	course["start_area"] = MapKit.trigger(root, Vector3(10.0, 6.5, SurfCourse.START_TOP_DECK * 2.0), Vector3(0.0, top + 3.25, 0.0))
 	course["finish_area"] = finish["area"]
 	return course

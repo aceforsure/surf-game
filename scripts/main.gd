@@ -8,15 +8,18 @@ extends Node3D
 const COURSE_MUSIC_PATH := "res://audio/ukulele_loop.wav"    # on the course: Hawaii ukulele
 const LOBBY_MUSIC_PATH := "res://audio/synthwave_loop.wav"   # in the lobby: synthwave
 const SURF_SOUND_PATH := "res://audio/surf_slide_loop.wav"
+const SPLASH_PATH := "res://audio/splash.wav"
+const SPLASH_AFTER_SEC := 0.25     # time in the air before a landing splashes
 const VICTORY_PATH := "res://audio/victory.wav"
 const WELCOME_VOICE_PATH := "res://audio/welcome_voice.wav"
 const WELCOME_TEXT := "WELCOME TO SURFER'S PARADISE"
 const WELCOME_HOLD_SEC := 2.4
 const VERSION_PATH := "res://version.txt"
 # Best times belong to one layout of the course. Give this file a new name when the course changes.
-const BEST_PATH := "user://best_times_canyon.json"
+const BEST_PATH := "user://best_times_twists.json"
 const MAP_NAMES := ["Surfer's Paradise"]
 const BOARD_REFRESH_SEC := 0.25
+const EARLY_QUIT_MSEC := 60000
 const SETTINGS_PATH := "user://settings.cfg"
 ## What each graphics level turns on. "bounce" is light bouncing between surfaces (SDFGI), the costliest part.
 const QUALITY := [
@@ -25,7 +28,7 @@ const QUALITY := [
 	{"name": "High", "bounce": true, "ao": true, "msaa": Viewport.MSAA_4X, "shadow": 8192, "scale": 1.0},
 ]
 const STALL_SPEED := 2.8         # m/s
-const STALL_SEC := 0.8
+const STALL_SEC := 0.35
 
 var map_index := 0
 
@@ -44,6 +47,8 @@ var _net: Net
 var _music: AudioStreamPlayer
 var _music_in_lobby := false
 var _surf_sound: AudioStreamPlayer
+var _splash: AudioStreamPlayer
+var _off_ramp_time := 0.0
 var _victory: AudioStreamPlayer
 var _welcome_voice: AudioStreamPlayer
 var _welcome_banner: Label
@@ -76,6 +81,11 @@ func _ready() -> void:
 	_hud = SurfHud.new()
 	add_child(_hud)
 	_hud.map_selected.connect(_on_map_selected)
+	_hud.resume_pressed.connect(_resume)
+	_hud.lobby_pressed.connect(_leave_to_lobby)
+	_hud.invite_pressed.connect(_invite_from_match)
+	_hud.quit_pressed.connect(_quit)
+	get_tree().auto_accept_quit = false     # closing the window goes through _quit too
 	_hud.set_sensitivity(_player.sensitivity)
 	_hud.set_auto_bhop(_player.auto_bhop)
 	_hud.set_version(_read_version())
@@ -94,6 +104,7 @@ func _ready() -> void:
 	_lobby = SurfLobby.new()
 	add_child(_lobby)
 	_lobby.host_pressed.connect(_on_host_pressed)
+	_lobby.host_resumed.connect(_set_mouse_for_ui)
 	_lobby.join_pressed.connect(_on_join_pressed)
 	_lobby.solo_pressed.connect(_on_solo_pressed)
 	_lobby.show_lobby()
@@ -106,7 +117,7 @@ func _process(delta: float) -> void:
 	_update_music_for_lobby()
 	if _run_running:
 		_run_time += delta
-	_hud.set_values(_player.get_speed_units(), _run_time, _run_finished)
+	_hud.set_values(_run_time, _run_finished)
 	_hud.set_online(_net.online, _net.names.size())
 	_hud.set_controls_visible(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _lobby.visible)
 	_update_surf_sound(delta)
@@ -119,7 +130,7 @@ func _process(delta: float) -> void:
 
 
 
-## Every ramp you touch becomes the place you restart from. Touching the sand ends the attempt.
+## Counts the ramps, and ends the run when you touch the sand.
 func _physics_process(delta: float) -> void:
 	if _player.ramp > _ramp:
 		_ramp = _player.ramp
@@ -128,7 +139,7 @@ func _physics_process(delta: float) -> void:
 		return                 # after the finish you can walk around the beach
 	var pos := _player.global_position
 	# Stuck against a ramp at a standstill is over too: there is no way to get going again from there.
-	var stalled := _run_running and _ramp >= 0 and not _player.is_held() and _player.velocity.length() < STALL_SPEED
+	var stalled := _run_running and _ramp >= 0 and _player.velocity.length() < STALL_SPEED
 	_stall_time = _stall_time + delta if stalled else 0.0
 	if pos.y < Island.height_at(pos.x, pos.z) + 0.05 or _stall_time > STALL_SEC:
 		_stall_time = 0.0
@@ -173,28 +184,12 @@ func reset_run() -> void:
 	_run_finished = false
 	_run_time = 0.0
 	_show_progress()
-	_hud.show_message("Run and jump in. Hold D on orange, A on teal")
 
 
+## A fall ends the run: back to the start deck, with a fresh clock.
 func _wipe_out() -> void:
-	go_to_checkpoint()
-	if _ramp > 0:
-		_hud.show_message("Wipeout! Hold %s to drop back in" % _ramp_key(_ramp))
-
-
-## Back to the last ramp you touched. The timer keeps going. On the first ramp that means the start deck.
-func go_to_checkpoint() -> void:
-	if _ramp <= 0:
-		reset_run()
-		return
-	var ramp: Dictionary = (_course["ramps"] as Array)[_ramp]
-	_player.ramp = _ramp
-	_player.hold_at(ramp["launch_pos"], ramp["launch_vel"])
-	_hud.show_message("Hold %s to drop back in" % _ramp_key(_ramp))
-
-
-func _ramp_key(index: int) -> String:
-	return "D" if float((_course["ramps"] as Array)[index]["side"]) > 0.0 else "A"
+	reset_run()
+	_hud.show_message("Wipeout!")
 
 
 func _show_progress() -> void:
@@ -313,14 +308,58 @@ func _on_map_selected(index: int) -> void:
 func _on_host_pressed(player_name: String, port: int) -> void:
 	if _lobby.selected_map != map_index:
 		load_map(_lobby.selected_map)
-	var err := _net.host(port, player_name)
-	if err != OK:
-		print("Surfside: could not host (error %d)" % err)
+	if not _start_hosting(player_name, port):
 		_lobby.set_status("Could not open a game on this computer. Close any other game or app that uses the network, then try again.")
 		return
 	_lobby.hide_lobby()
 	_set_mouse_for_ui()
-	_hud.show_message("Hosting. Press L to see your invite code.")
+	_hud.show_message("Your invite code is at the top right")
+
+
+func _start_hosting(player_name: String, port: int) -> bool:
+	var err := _net.host(port, player_name)
+	if err != OK:
+		print("Surfside: could not host (error %d)" % err)
+		return false
+	_lobby.set_hosting(true)
+	_hud.set_invite_code(_lobby.invite_code())
+	return true
+
+
+## Esc menu: opens a solo run to friends without leaving it.
+func _invite_from_match() -> void:
+	if not _start_hosting(_net.my_name, SurfLobby.DEFAULT_PORT):
+		_hud.show_message("Could not open the game to friends")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_quit()
+
+
+## Godot can wait for ever on exit while it is still preparing graphics, in the first moments after the
+## start. Everything worth keeping is already saved by then, so simply end the program.
+func _quit() -> void:
+	_net.leave()
+	if Time.get_ticks_msec() < EARLY_QUIT_MSEC:
+		OS.kill(OS.get_process_id())
+	else:
+		get_tree().quit()
+
+
+func _resume() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Esc menu: leaves the match, or closes it for everyone when hosting, and goes back to the lobby.
+func _leave_to_lobby() -> void:
+	_net.leave()
+	_lobby.set_hosting(false)
+	_lobby.set_status("")
+	_hud.set_invite_code("")
+	reset_run()
+	_lobby.show_lobby()
+	_set_mouse_for_ui()
 
 
 func _on_join_pressed(player_name: String, ip: String, port: int) -> void:
@@ -334,6 +373,8 @@ func _on_join_pressed(player_name: String, ip: String, port: int) -> void:
 
 func _on_solo_pressed(player_name: String) -> void:
 	_net.leave()
+	_lobby.set_hosting(false)
+	_hud.set_invite_code("")
 	if _lobby.selected_map != map_index:
 		load_map(_lobby.selected_map)
 	_net.my_name = Net.clean_name(player_name)
@@ -348,6 +389,8 @@ func _on_joined() -> void:
 
 
 func _on_connection_lost(reason: String) -> void:
+	_lobby.set_hosting(false)
+	_hud.set_invite_code("")
 	_lobby.show_lobby()
 	_lobby.set_status(reason)
 	_set_mouse_for_ui()
@@ -390,8 +433,6 @@ func _change_music_volume(step_db: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("reset"):
 		reset_run()
-	if event.is_action_pressed("checkpoint"):
-		go_to_checkpoint()
 	if event.is_action_pressed("toggle_view"):
 		_player.toggle_view()
 	if event.is_action_pressed("map_1"):
@@ -595,6 +636,10 @@ func _setup_surf_sound() -> void:
 	_surf_sound.volume_db = -60.0
 	add_child(_surf_sound)
 	_surf_sound.play()
+	if ResourceLoader.exists(SPLASH_PATH):
+		_splash = AudioStreamPlayer.new()
+		_splash.stream = load(SPLASH_PATH) as AudioStream
+		add_child(_splash)
 
 
 func _setup_victory() -> void:
@@ -660,14 +705,24 @@ func _play_welcome() -> void:
 	_welcome_tween.tween_callback(func(): _welcome_banner.visible = false)
 
 
-## Fades the surf sound in while sliding on a surf plane, louder and higher-pitched with speed.
+## Water under the board: a rush that grows louder and brighter with speed, and a splash on landing.
 func _update_surf_sound(delta: float) -> void:
 	if _surf_sound == null:
 		return
-	var k := clampf(_player.get_speed_units() / 400.0, 0.0, 1.0)
-	var target_db := lerpf(-40.0, -8.0, k) if _player.is_surfing() else -60.0
-	_surf_sound.volume_db = move_toward(_surf_sound.volume_db, target_db, 60.0 * delta)
-	_surf_sound.pitch_scale = lerpf(0.8, 1.3, k)
+	var surfing := _player.is_surfing()
+	var k := clampf((_player.get_speed_units() - 150.0) / 500.0, 0.0, 1.0)
+	var target_db := lerpf(-24.0, -9.0, k) if surfing else -60.0
+	# in quickly when the board touches, out softly when it leaves
+	_surf_sound.volume_db = move_toward(_surf_sound.volume_db, target_db, (260.0 if surfing else 90.0) * delta)
+	_surf_sound.pitch_scale = lerpf(0.85, 1.2, k)
+	if surfing:
+		if _off_ramp_time > SPLASH_AFTER_SEC and _splash and _run_running:
+			_splash.volume_db = lerpf(-16.0, -5.0, clampf(_off_ramp_time, 0.0, 1.0))
+			_splash.pitch_scale = randf_range(0.92, 1.1)
+			_splash.play()
+		_off_ramp_time = 0.0
+	else:
+		_off_ramp_time += delta
 
 
 func _setup_input() -> void:
@@ -677,7 +732,6 @@ func _setup_input() -> void:
 	_bind("move_right", [KEY_D, KEY_RIGHT])
 	_bind("jump", [KEY_SPACE])
 	_bind("reset", [KEY_R])
-	_bind("checkpoint", [KEY_E])
 	_bind("toggle_view", [KEY_Q])
 	_bind("map_1", [KEY_1])
 	_bind("toggle_menu", [KEY_C])

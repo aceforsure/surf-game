@@ -6,6 +6,7 @@ extends CanvasLayer
 
 signal host_pressed(player_name: String, port: int)
 signal join_pressed(player_name: String, ip: String, port: int)
+signal host_resumed
 signal solo_pressed(player_name: String)
 
 const DEFAULT_PORT := 7777
@@ -106,14 +107,13 @@ func _ready() -> void:
 	join_row.add_child(join_button)
 
 	_invite_box = VBoxContainer.new()
-	_invite_box.visible = false
 	_invite_box.add_theme_constant_override("separation", 6)
 	box.add_child(_invite_box)
 	_invite_box.add_child(_label("YOUR INVITE CODE", 12, HEADING))
 	var code_row := HBoxContainer.new()
 	code_row.add_theme_constant_override("separation", 10)
 	_invite_box.add_child(code_row)
-	_invite_label = _label("", 30, TEXT)
+	_invite_label = _label(invite_code(), 26, TEXT)
 	_invite_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_invite_label.add_theme_constant_override("outline_size", 0)
 	code_row.add_child(_invite_label)
@@ -121,6 +121,7 @@ func _ready() -> void:
 	copy_button.custom_minimum_size = Vector2(90, 38)
 	copy_button.pressed.connect(_on_copy)
 	code_row.add_child(copy_button)
+	_invite_box.add_child(_label("Press Host a game, then your friends can join with this code.", 12, MUTED))
 
 	var solo := _button("Play solo", QUIET, TEXT)
 	solo.pressed.connect(_on_solo)
@@ -180,20 +181,26 @@ func _add_scene_backdrop() -> void:
 	add_child(shade)
 
 
+## This computer's invite code. It is the same before and after you host, so you can send it early.
+func invite_code() -> String:
+	return InviteCode.encode(InviteCode.best_address(), DEFAULT_PORT)
+
+
+func set_hosting(on: bool) -> void:
+	_hosting = on
+	_host_button.text = "Hosting" if on else "Host a game"
+
+
 func _on_host() -> void:
 	if _hosting:
-		set_status("You are already hosting. Share your invite code.")
+		hide_lobby()
+		host_resumed.emit()
 		return
-	var code := InviteCode.encode(InviteCode.best_address(), DEFAULT_PORT)
-	if code.is_empty():
+	if invite_code().is_empty():
 		set_status("Could not make an invite code for this computer.")
 		return
-	_hosting = true
-	_invite_label.text = code
-	_invite_box.visible = true
-	_host_button.text = "Hosting"
+	_invite_label.text = invite_code()
 	host_pressed.emit(_name_edit.text, DEFAULT_PORT)
-	set_status("Waiting for friends. Send them the invite code.")
 
 
 func _on_join() -> void:

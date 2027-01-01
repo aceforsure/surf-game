@@ -28,7 +28,10 @@ static func build(root: Node3D, course: Dictionary) -> Dictionary:
 
 static func _start(root: Node3D, home: Node3D, top: float) -> void:
 	_deck(root, home, Transform3D(Basis.IDENTITY, Vector3(0.0, top, 0.0)), Vector3(10.0, 0.5, SurfCourse.START_TOP_DECK * 2.0))
-	_gate(home, Transform3D(Basis.IDENTITY, Vector3(0.0, top, -4.6)), 4.3, 5.2, "SURFSIDE", Color(1.0, 0.84, 0.25))
+	var gate := SurfCourse.START_GATE
+	_gate(home, Transform3D(Basis.IDENTITY, Vector3((gate.x + gate.y) * 0.5, top, -SurfCourse.START_TOP_DECK + 0.15)), (gate.y - gate.x) * 0.5 + 0.3, 5.0, "SURFSIDE", Color(1.0, 0.84, 0.25))
+	for rail in SurfCourse.start_rails(top):
+		_rail(home, rail[0], rail[1])
 	for sx in [-4.6, 4.6]:
 		for z: float in [6.4, 1.0]:
 			_torch(home, Vector3(sx, top, z))
@@ -73,6 +76,18 @@ static func _deck(root: Node3D, home: Node3D, xform: Transform3D, size: Vector3)
 				PropKit.part(home, "Post", PropKit.cylinder(0.24, 0.27, p.y - foot), Transform3D(Basis.IDENTITY, Vector3(p.x, (p.y + foot) * 0.5, p.z)), dark)
 
 
+## A wooden railing with two bars.
+static func _rail(home: Node3D, a: Vector3, b: Vector3) -> void:
+	var wood := Materials.wood(Color(0.80, 0.50, 0.30))
+	var n := maxi(int(round(a.distance_to(b) / 1.6)), 1)
+	for k in n + 1:
+		PropKit.part(home, "RailPost", PropKit.cylinder(0.07, 0.08, 1.15), Transform3D(Basis.IDENTITY, a.lerp(b, float(k) / n) + Vector3.UP * 0.575), wood)
+	var along := (b - a).normalized()
+	var turn := Basis(along.cross(Vector3.UP), along, Vector3.UP)
+	for h: float in [0.55, 1.1]:
+		PropKit.part(home, "RailBar", PropKit.cylinder(0.055, 0.055, a.distance_to(b)), Transform3D(turn, (a + b) * 0.5 + Vector3.UP * h), wood)
+
+
 ## A tall gate: two carved poles wrapped in colour, a beam, a sign board and a string of flags.
 static func _gate(home: Node3D, xform: Transform3D, half: float, height: float, text: String, color: Color) -> void:
 	var wood := Materials.wood(Color(0.80, 0.50, 0.30))
@@ -82,14 +97,17 @@ static func _gate(home: Node3D, xform: Transform3D, half: float, height: float, 
 			var band := PropKit.cylinder(0.27, 0.29, 0.34)
 			PropKit.part(home, "GateBand", band, xform.translated_local(Vector3(s * half, height * (0.14 + 0.17 * k), 0.0)), PropKit.mat(FLAG_COLORS[k % FLAG_COLORS.size()], 0.45))
 		PropKit.part(home, "GateCap", PropKit.sphere(0.36), xform.translated_local(Vector3(s * half, height + 0.1, 0.0)), PropKit.mat(Color(1.0, 0.82, 0.12), 0.35))
-	var board := Vector3(half * 1.9, height * 0.23, 0.22)
+	# the board is as wide as its word needs, and hangs out past the poles if it must
+	var letters := height * 0.17
+	var word := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 256).x / 256.0 * letters
+	var board := Vector3(maxf(half * 1.9, word * 1.25 + 0.6), height * 0.23, 0.22)
 	PropKit.part(home, "GateRim", PropKit.box(board + Vector3(0.3, 0.3, -0.06)), xform.translated_local(Vector3(0.0, height * 0.86, 0.0)), PropKit.mat(Color(1.0, 0.82, 0.12), 0.35))
 	PropKit.part(home, "GateSign", PropKit.box(board), xform.translated_local(Vector3(0.0, height * 0.86, 0.0)), PropKit.mat(Color(0.02, 0.38, 0.62), 0.35))
 	for s: float in [-1.0, 1.0]:
 		var label := Label3D.new()
 		label.text = text
 		label.font_size = 256
-		label.pixel_size = board.y * 0.78 / 256.0
+		label.pixel_size = letters / 256.0
 		label.outline_size = 48
 		label.modulate = color
 		label.outline_modulate = Color(0.45, 0.06, 0.16)

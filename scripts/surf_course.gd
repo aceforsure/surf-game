@@ -22,16 +22,18 @@ const LAND_IN_MAX := 7.0             # m past the ramp's leading end where the p
 const NOSE := 1.2                 # x the landing distance: the leading end falls away over this length, so arriving low still works
 const NOSE_DIP := 2.6            # m the face is set back at the very tip of the nose
 const SET_DOWN := 1.0             # m each ramp sits below the planned flight, so riders drop onto it rather than run into it
+const ENTRY_GAP := 0.25          # m between the start deck and the first ramp
+const ENTRY_GROW := 7.0         # m over which the first ramp rises from deck level to its full height
 const FIRST_GAP := 4.0           # m from the start deck to the first planned landing
-const PLAN_SPEED := Vector2(18.0, 23.0)   # m/s: the plan counts on at most this much speed, first ramp to last.
+const PLAN_SPEED := Vector2(13.0, 14.5)   # m/s: the plan counts on at most this much speed, first ramp to last.
                                           # A clean rider has more and lands further along the face
 const LANDING_KEPT := 0.975      # share of the speed a landing leaves you with
 const SPEED_KEPT := 0.4          # share of the drop's energy a rider really keeps (they wobble and scrub some)
-const STEP := 2.5                # m between cross-sections
+const STEP := 1.5                # m between cross-sections
 const START_TOP_DECK := 7.0      # m: half the start deck's length
+const START_GATE := Vector2(-2.6, 0.8)   # the opening in the start deck's railing, left and right of the centreline
+const START_DECK_HALF := 5.0
 const FLOOR_CLEAR := 2.6         # m between a ramp's bottom edge and the sand under it
-
-const RESPAWN_LEAD := 0.45         # s before the landing that a respawn starts from
 
 const RIGHT := 1.0
 const LEFT := -1.0
@@ -40,22 +42,32 @@ const LEFT := -1.0
 ## bends, always away from its face), face (m from bottom edge to ridge), gap (m to jump after it),
 ## kind ("frame" = triangular A-frame, "slab" = a single tilted board).
 const RAMPS := [
-	{"side": RIGHT, "len": 38.0, "in": 17.0, "out": 5.0, "curve": 8.0, "face": 9.0, "gap": 6.0, "kind": "frame"},
-	{"side": LEFT, "len": 32.0, "in": 8.0, "out": 2.0, "curve": 16.0, "face": 9.0, "gap": 8.0, "kind": "frame"},
-	{"side": RIGHT, "len": 32.0, "in": 7.0, "out": 1.0, "curve": 24.0, "face": 9.0, "gap": 9.0, "kind": "slab"},
-	{"side": RIGHT, "len": 32.0, "in": 7.0, "out": 0.0, "curve": 24.0, "face": 8.5, "gap": 10.0, "kind": "frame"},
-	{"side": LEFT, "len": 34.0, "in": 8.0, "out": 0.0, "curve": 30.0, "face": 8.5, "gap": 11.0, "kind": "slab"},
-	{"side": RIGHT, "len": 30.0, "in": 7.0, "out": -1.0, "curve": 14.0, "face": 8.5, "gap": 12.0, "kind": "frame"},
-	{"side": LEFT, "len": 34.0, "in": 8.0, "out": -1.0, "curve": 30.0, "face": 8.5, "gap": 12.0, "kind": "frame"},
-	{"side": LEFT, "len": 34.0, "in": 7.0, "out": -2.0, "curve": 28.0, "face": 8.0, "gap": 13.0, "kind": "slab"},
-	{"side": RIGHT, "len": 36.0, "in": 8.0, "out": -1.0, "curve": 34.0, "face": 8.0, "gap": 13.0, "kind": "frame"},
-	{"side": LEFT, "len": 30.0, "in": 8.0, "out": -3.0, "curve": 12.0, "face": 8.0, "gap": 15.0, "kind": "slab"},
-	{"side": RIGHT, "len": 34.0, "in": 8.0, "out": -2.0, "curve": 26.0, "face": 8.0, "gap": 14.0, "kind": "frame"},
-	{"side": RIGHT, "len": 36.0, "in": 7.0, "out": -2.0, "curve": 30.0, "face": 8.0, "gap": 15.0, "kind": "slab"},
-	{"side": LEFT, "len": 36.0, "in": 9.0, "out": -2.0, "curve": 36.0, "face": 8.0, "gap": 15.0, "kind": "frame"},
-	{"side": RIGHT, "len": 30.0, "in": 8.0, "out": -4.0, "curve": 12.0, "face": 8.0, "gap": 18.0, "kind": "slab"},
-	{"side": LEFT, "len": 34.0, "in": 8.0, "out": -3.0, "curve": 26.0, "face": 8.0, "gap": 17.0, "kind": "frame"},
-	{"side": RIGHT, "len": 40.0, "in": 9.0, "out": -6.0, "curve": 16.0, "face": 8.5, "gap": 26.0, "kind": "frame"},
+	# drop in
+	{"side": RIGHT, "len": 32.0, "in": 16.0, "out": 5.0, "curve": 8.0, "face": 9.0, "gap": 5.5, "kind": "frame"},
+	{"side": LEFT, "len": 27.0, "in": 8.0, "out": 2.0, "curve": 16.0, "face": 9.0, "gap": 6.5, "kind": "frame"},
+	# a long left, then a long right
+	{"side": RIGHT, "len": 28.0, "in": 8.0, "out": 1.0, "curve": 26.0, "face": 9.0, "gap": 7.0, "kind": "slab"},
+	{"side": RIGHT, "len": 30.0, "in": 8.0, "out": 0.0, "curve": 30.0, "face": 8.5, "gap": 7.5, "kind": "frame"},
+	{"side": LEFT, "len": 38.0, "in": 9.0, "out": 0.0, "curve": 54.0, "face": 8.5, "gap": 8.0, "kind": "slab"},
+	# right, left, right: three short ones in a row
+	{"side": RIGHT, "len": 20.0, "in": 9.0, "out": -1.0, "curve": 10.0, "face": 8.5, "gap": 7.5, "kind": "frame"},
+	{"side": LEFT, "len": 20.0, "in": 9.0, "out": -1.0, "curve": 10.0, "face": 8.5, "gap": 7.5, "kind": "slab"},
+	{"side": RIGHT, "len": 20.0, "in": 9.0, "out": -1.0, "curve": 10.0, "face": 8.5, "gap": 8.0, "kind": "frame"},
+	# the big sweep
+	{"side": RIGHT, "len": 42.0, "in": 9.0, "out": 0.0, "curve": 58.0, "face": 8.0, "gap": 9.5, "kind": "frame"},
+	{"side": LEFT, "len": 28.0, "in": 9.0, "out": -1.0, "curve": 28.0, "face": 7.5, "gap": 10.5, "kind": "frame"},
+	{"side": RIGHT, "len": 25.0, "in": 8.0, "out": -2.0, "curve": 14.0, "face": 7.2, "gap": 11.5, "kind": "slab"},
+	# hard right, and hard left again
+	{"side": LEFT, "len": 30.0, "in": 9.0, "out": -1.0, "curve": 40.0, "face": 7.0, "gap": 10.5, "kind": "frame"},
+	{"side": LEFT, "len": 40.0, "in": 9.0, "out": 0.0, "curve": 44.0, "face": 7.0, "gap": 9.0, "kind": "slab"},
+	{"side": RIGHT, "len": 32.0, "in": 9.0, "out": -1.0, "curve": 38.0, "face": 6.8, "gap": 11.5, "kind": "frame"},
+	# two big jumps
+	{"side": LEFT, "len": 24.0, "in": 9.0, "out": -3.0, "curve": 10.0, "face": 6.6, "gap": 14.0, "kind": "frame"},
+	{"side": RIGHT, "len": 24.0, "in": 9.0, "out": -3.0, "curve": 10.0, "face": 6.6, "gap": 14.0, "kind": "slab"},
+	# the last bends, tighter and narrower
+	{"side": LEFT, "len": 36.0, "in": 10.0, "out": -1.0, "curve": 50.0, "face": 6.4, "gap": 12.0, "kind": "frame"},
+	{"side": RIGHT, "len": 40.0, "in": 9.0, "out": -1.0, "curve": 56.0, "face": 6.4, "gap": 12.5, "kind": "slab"},
+	{"side": LEFT, "len": 34.0, "in": 10.0, "out": -4.0, "curve": 18.0, "face": 7.0, "gap": 17.0, "kind": "frame"},
 ]
 const INCIDENCE := 4.0           # degrees each ramp is turned into the arriving rider, so they meet the face
 const FINISH_SIZE := Vector3(20.0, 0.6, 52.0)
@@ -90,14 +102,14 @@ static func layout() -> Dictionary:
 		var pitch_in := deg_to_rad(float(spec["in"]))
 		var along := dir(heading) * cos(pitch_in) + Vector3.DOWN * sin(pitch_in)
 		var speed := (flight["vel"] as Vector3).dot(along) * LANDING_KEPT
-		var land_in := clampf(gap - 1.5, 2.0, LAND_IN_MAX)
-		var ramp := _trace(spec, (flight["pos"] as Vector3) + Vector3.DOWN * SET_DOWN - along * land_in, heading, speed, land_in, lerpf(PLAN_SPEED.x, PLAN_SPEED.y, float(i) / (RAMPS.size() - 1)))
+		# The first ramp begins right at the deck's edge. The others begin a little before the landing.
+		var entry := i == 0
+		var land_in := gap - ENTRY_GAP if entry else clampf(gap - 1.5, 2.0, LAND_IN_MAX)
+		var set_down := 0.2 if entry else SET_DOWN
+		var ramp := _trace(spec, (flight["pos"] as Vector3) + Vector3.DOWN * set_down - along * land_in, heading, speed, land_in, lerpf(PLAN_SPEED.x, PLAN_SPEED.y, float(i) / (RAMPS.size() - 1)))
+		if entry:
+			_grow_from_deck(ramp)
 		ramp["index"] = i
-		# A respawn drops you back into the flight towards this ramp, a moment before landing, at full speed.
-		var back: float = minf(RESPAWN_LEAD, flight["time"])
-		var tb: float = float(flight["time"]) - back
-		ramp["launch_pos"] = pos + vel * tb + Vector3.DOWN * 0.5 * GRAVITY * tb * tb
-		ramp["launch_vel"] = vel + Vector3.DOWN * GRAVITY * tb
 		ramps.append(ramp)
 		heading += side * float(spec["curve"])
 		pos = ramp["exit_pos"]
@@ -110,7 +122,6 @@ static func layout() -> Dictionary:
 		for f in ramp["frames"]:
 			f["ref"] += shift
 		ramp["exit_pos"] += shift
-		ramp["launch_pos"] += shift
 	var finish := (landing["pos"] as Vector3) + shift
 	return {
 		"ramps": ramps,
@@ -141,7 +152,7 @@ static func _trace(spec: Dictionary, start: Vector3, heading: float, entry_speed
 		var t := float(i) / steps
 		var h := heading + side * float(spec["curve"]) * t
 		var pitch := deg_to_rad(lerpf(float(spec["in"]), float(spec["out"]), t))
-		frames.append({"ref": ref, "heading": h, "pitch": pitch, "toward": right_of(h) * side, "at": length * t, "dip": _nose_dip(length * t, land_in)})
+		frames.append({"ref": ref, "heading": h, "pitch": pitch, "toward": right_of(h) * side, "at": length * t, "dip": _nose_dip(length * t, land_in), "top": 1.0})
 		if i < steps:
 			var tm := (float(i) + 0.5) / steps
 			var hm := heading + side * float(spec["curve"]) * tm
@@ -162,6 +173,19 @@ static func _trace(spec: Dictionary, start: Vector3, heading: float, entry_speed
 static func _nose_dip(at: float, land_in: float) -> float:
 	var k := clampf(1.0 - at / (land_in * NOSE), 0.0, 1.0)
 	return NOSE_DIP * (land_in / LAND_IN_MAX) * k * k
+
+
+## The first ramp has no nose. Its top edge starts level with the deck and rises smoothly to full height,
+## so you roll off the boards straight onto the face.
+static func _grow_from_deck(ramp: Dictionary) -> void:
+	var frames: Array = ramp["frames"]
+	for f in frames:
+		f["dip"] = 0.0
+	var below: float = -(frames[0]["ref"] as Vector3).y        # the deck is at height 0 until the layout is shifted
+	var level: float = REF_UP + below / sin(deg_to_rad(ROLL)) / float(ramp["face"]) - 0.01
+	for f in frames:
+		var k := smoothstep(0.0, 1.0, float(f["at"]) / ENTRY_GROW)
+		f["top"] = lerpf(level, 1.0, k)
 
 
 static func _path_length(ramps: Array, finish: Vector3) -> float:
@@ -188,24 +212,56 @@ static func bottom_y(frame: Dictionary, face: float) -> float:
 	return face_point(frame, face, 0.0).y
 
 
-## Collision for one ramp: a convex block per step. Short blocks follow the curve closely, and the face
-## only ever bends towards the rider, so there is no edge to catch on.
+## Collision for one ramp: its outer skin as one continuous surface. Solid blocks set end to end would
+## hide a wall at every joint, and a fast rider can catch on one and stop dead.
 static func build_collision(root: Node3D, ramp: Dictionary) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Ramp%d" % (int(ramp["index"]) + 1)
 	body.set_meta("ramp", ramp["index"])
-	var frames: Array = ramp["frames"]
-	for i in frames.size() - 1:
-		var points := PackedVector3Array()
-		for f in [frames[i], frames[i + 1]]:
-			points.append_array(section(f, ramp))
-		var shape := ConvexPolygonShape3D.new()
-		shape.points = points
-		var col := CollisionShape3D.new()
-		col.shape = shape
-		body.add_child(col)
+	var rows: Array[PackedVector3Array] = []
+	for f in ramp["frames"]:
+		rows.append(section(f, ramp))
+	var faces := PackedVector3Array()
+	var n := rows[0].size()
+	for i in rows.size() - 1:
+		for k in n:
+			var j := (k + 1) % n
+			faces.append_array([rows[i][k], rows[i][j], rows[i + 1][j], rows[i][k], rows[i + 1][j], rows[i + 1][k]])
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
 	root.add_child(body)
 	return body
+
+
+## Railings round the start deck, funnelling to a gate, so every run begins on the first ramp's face.
+## Returns each rail as [start, end] on the deck's floor.
+static func start_rails(top: float) -> Array:
+	var w := START_DECK_HALF - 0.15
+	var z := START_TOP_DECK - 0.15
+	var mouth := 0.5       # z where the rails start to close in towards the gate
+	return [
+		[Vector3(-w, top, z), Vector3(w, top, z)],
+		[Vector3(-w, top, z), Vector3(-w, top, mouth)], [Vector3(-w, top, mouth), Vector3(START_GATE.x, top, -z)],
+		[Vector3(w, top, z), Vector3(w, top, mouth)], [Vector3(w, top, mouth), Vector3(START_GATE.y, top, -z)],
+	]
+
+
+static func build_rail_collision(root: Node3D, top: float) -> void:
+	for rail in start_rails(top):
+		var a: Vector3 = rail[0]
+		var b: Vector3 = rail[1]
+		var body := StaticBody3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.2, 3.0, a.distance_to(b) + 0.2)
+		var col := CollisionShape3D.new()
+		col.shape = box
+		body.add_child(col)
+		body.transform = Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)), (a + b) * 0.5 + Vector3.UP * 1.5)
+		root.add_child(body)
 
 
 ## Outline of a ramp at one frame: bottom edge, ridge, then the back. An A-frame comes down the other
@@ -213,7 +269,8 @@ static func build_collision(root: Node3D, ramp: Dictionary) -> StaticBody3D:
 static func section(frame: Dictionary, ramp: Dictionary) -> PackedVector3Array:
 	var face: float = ramp["face"]
 	var low := face_point(frame, face, 0.0)
-	var high := face_point(frame, face, 1.0)
+	var top: float = frame["top"]
+	var high := face_point(frame, face, top)
 	if ramp["kind"] == "frame":
 		return PackedVector3Array([low, high, high + (high - low) * Vector3(1.0, -1.0, 1.0)])
-	return PackedVector3Array([low, high, face_point(frame, face, 1.0, -0.5), face_point(frame, face, 0.0, -0.5)])
+	return PackedVector3Array([low, high, face_point(frame, face, top, -0.5), face_point(frame, face, 0.0, -0.5)])

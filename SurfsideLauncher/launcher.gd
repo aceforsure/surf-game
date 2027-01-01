@@ -6,13 +6,17 @@ extends Control
 ## installed and Godot is not needed to play.
 
 const CONFIG_PATH := "user://launcher.cfg"
-const LAUNCHER_VERSION := "1.0.0"
+const LAUNCHER_VERSION := "1.0.1"
 const GAME_DIR := "user://game"
 const GAME_EXE := "Surfside.exe"
 const DOWNLOAD_PATH := "user://download.zip"
 const DEFAULT_MANIFEST := "https://raw.githubusercontent.com/aceforsure/surf-game/main/downloads/latest.json"
 
 const CACHE_PATH := "user://last_manifest.json"     # the last version file, so the news shows offline too
+const FRESH: PackedStringArray = ["Cache-Control: no-cache", "Pragma: no-cache"]     # ask caches on the way for a new copy
+const CHECK_EVERY_MS := 60000     # how often to look again while the launcher is open
+const FOCUS_GAP_MS := 20000       # coming back to the window looks again, but not more often than this
+const GAME_STARTED := "Game started. Have fun!"
 
 const ART_ICON := "res://art/icon.png"
 const ORANGE := Color(1.0, 0.62, 0.22)
@@ -25,12 +29,12 @@ const MARGIN := 56.0
 const BAR := 76.0
 
 const MAP_NAME := "Surfer's Paradise"
-const MAP_TEXT := "Sixteen ramps down a sandstone canyon, from a deck on top of the island to the party on its beach. Hold D on orange, A on teal. Let go and you're in the sand."
-const MAP_VIEWS := ["v_canyon", "v_drop", "v_falls", "v_beach"]
+const MAP_TEXT := "Nineteen ramps down a sandstone canyon, from a deck on top of the island to the party on its beach. Hold D on orange, A on teal. Let go and you're in the sand."
+const MAP_VIEWS := ["v_falls", "v_drop", "v_beach"]
 
 const CONTROL_GROUPS := [
 	["Surf", [["D", "Hold on an orange ramp"], ["A", "Hold on a teal ramp"], ["Mouse", "Look along the ramp, into the turn"], ["W", "Run off the start deck"], ["Space", "Jump"]]],
-	["Your run", [["R", "Back to the start"], ["E", "Back to your last ramp"], ["Q", "First or third person"], ["Tab", "Best times"]]],
+	["Your run", [["R", "Back to the start"], ["Q", "First or third person"], ["Tab", "Best times"]]],
 	["Game", [["L", "Lobby: host or join friends"], ["G", "Graphics: High, Medium, Low"], ["M", "Music on or off"], ["- =", "Mouse sensitivity"], ["Esc", "All controls"]]],
 ]
 
@@ -41,6 +45,9 @@ var manifest_url := DEFAULT_MANIFEST
 var latest: Dictionary = {}      # the manifest from the last check; empty until one arrives
 var busy := false
 
+var _newest: Dictionary = {}     # the newest manifest this address ever gave, also from earlier runs
+var _seen_from := ""             # the address _newest came from
+var _checked_at := 0             # when the last check started, in milliseconds
 var _downloading := false
 var _tab := 0
 var _offline := false
@@ -69,6 +76,7 @@ var _settings: Control
 var _url_edit: LineEdit
 var _dragging := false
 var _manifest_request: HTTPRequest
+var _quiet_request: HTTPRequest
 var _zip_request: HTTPRequest
 
 
@@ -82,6 +90,9 @@ func _ready() -> void:
 	_manifest_request = HTTPRequest.new()
 	add_child(_manifest_request)
 	_manifest_request.request_completed.connect(_on_manifest_done)
+	_quiet_request = HTTPRequest.new()
+	add_child(_quiet_request)
+	_quiet_request.request_completed.connect(_on_quiet_done)
 	_zip_request = HTTPRequest.new()
 	add_child(_zip_request)
 	_zip_request.request_completed.connect(_on_zip_done)
@@ -89,9 +100,12 @@ func _ready() -> void:
 	_show_news()
 	_refresh_labels()
 	check_for_update()
+	get_window().focus_entered.connect(_on_focus)
 
 
 func _process(delta: float) -> void:
+	if Time.get_ticks_msec() - _checked_at >= CHECK_EVERY_MS:
+		check_quietly()
 	if _downloading:
 		var total := _zip_request.get_body_size()
 		if total > 0:
@@ -109,19 +123,38 @@ func _process(delta: float) -> void:
 func check_for_update() -> void:
 	if busy:
 		return
+	_quiet_request.cancel_request()
 	busy = true
 	_offline = false
 	_refresh_labels()
-	var err := _manifest_request.request(manifest_url)
+	_checked_at = Time.get_ticks_msec()
+	_forget_old_address()
+	var err := _manifest_request.request(manifest_url, FRESH)
 	if err != OK:
 		_offline = true
 		_finish_busy("The update address doesn't work. Check it under Settings.")
+
+
+## Looks for a newer version without showing it. The button and the texts only change when there is news.
+func check_quietly() -> void:
+	if busy:
+		return
+	_checked_at = Time.get_ticks_msec()
+	_forget_old_address()
+	_quiet_request.cancel_request()
+	_quiet_request.request(manifest_url, FRESH)
+
+
+func _on_focus() -> void:
+	if Time.get_ticks_msec() - _checked_at >= FOCUS_GAP_MS:
+		check_quietly()
 
 
 ## Downloads the newest version, checks it, and unpacks it over the installed game.
 func download_update() -> void:
 	if busy or latest.is_empty():
 		return
+	_quiet_request.cancel_request()
 	busy = true
 	_downloading = true
 	_refresh_labels()
@@ -145,7 +178,7 @@ func play() -> void:
 	if pid <= 0:
 		_set_status("Could not start the game.")
 	else:
-		_set_status("Game started. Have fun!")
+		_set_status(GAME_STARTED)
 
 
 func _game_program() -> String:
@@ -183,17 +216,58 @@ func _on_manifest_done(result: int, code: int, _headers: PackedStringArray, body
 		_offline = true
 		_finish_busy("")
 		return
-	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
-	if not (parsed is Dictionary) or not parsed.has("version") or not parsed.has("url") or not parsed.has("sha256"):
+	if not _take_manifest(body.get_string_from_utf8()):
 		latest = {}
 		_finish_busy("The update address does not hold a valid version file.")
 		return
+	_finish_busy("")
+
+
+## A quiet check that fails changes nothing. What was known still holds.
+func _on_quiet_done(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if busy or result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		return
+	var before := latest
+	var was_ready := _update_ready()
+	if not _take_manifest(body.get_string_from_utf8()):
+		return
+	if latest == before and not _offline:
+		return
+	_offline = false
+	var appeared: bool = _update_ready() and (not was_ready or latest["version"] != before["version"])
+	var started := _status.text == GAME_STARTED
+	_refresh_labels()
+	if started and not appeared:
+		_set_status(GAME_STARTED)
+
+
+## Reads a version file into latest. False if it isn't a valid one. Caches can hand out an old copy for a
+## few minutes after a release, so a file older than the newest one seen is left out.
+func _take_manifest(text: String) -> bool:
+	var parsed: Variant = JSON.parse_string(text)
+	if not _is_manifest(parsed):
+		return false
+	if not _newest.is_empty() and is_newer(str(_newest["version"]), str(parsed["version"])):
+		latest = _newest
+		return true
 	latest = parsed
-	if is_newer(str(latest["version"]), installed_version()):
-		_finish_busy("")
-	else:
-		_finish_busy("")
-	_store_news(body.get_string_from_utf8())
+	if latest != _newest:
+		_newest = latest
+		_store_news(text)
+	return true
+
+
+func _is_manifest(parsed: Variant) -> bool:
+	return parsed is Dictionary and parsed.has("version") and parsed.has("url") and parsed.has("sha256")
+
+
+## Another update address may well hold an older version, so what the last one gave no longer counts.
+func _forget_old_address() -> void:
+	if manifest_url == _seen_from:
+		return
+	_seen_from = manifest_url
+	_newest = {}
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CACHE_PATH))
 
 
 func _on_zip_done(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
@@ -330,8 +404,12 @@ func _set_status(text: String) -> void:
 # ---- news and patch notes ------------------------------------------------------------------------------
 
 func _load_cached_news() -> void:
+	_seen_from = manifest_url
 	if FileAccess.file_exists(CACHE_PATH):
-		_take_news(JSON.parse_string(FileAccess.get_file_as_string(CACHE_PATH)))
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CACHE_PATH))
+		_take_news(parsed)
+		if _is_manifest(parsed):
+			_newest = parsed
 
 
 func _store_news(text: String) -> void:
@@ -631,7 +709,7 @@ func _maps_page() -> Control:
 	col.add_child(_wrapped(MAP_TEXT, 17, SOFT, 430.0))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	row.position = Vector2(1280.0 - MARGIN - 4 * 148.0 - 3 * 12.0, 720.0 - 60.0 - 84.0)
+	row.position = Vector2(1280.0 - MARGIN - MAP_VIEWS.size() * 160.0 + 12.0, 720.0 - 60.0 - 84.0)
 	page.add_child(row)
 	for i in MAP_VIEWS.size():
 		var b := Button.new()
