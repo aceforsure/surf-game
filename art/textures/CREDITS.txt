@@ -1,0 +1,3 @@
+grass_albedo, grass_normal: ambientCG Ground037, CC0 1.0 (https://ambientcg.com/view?id=Ground037)
+cliff_albedo, cliff_normal: ambientCG Rock023, CC0 1.0 (https://ambientcg.com/view?id=Rock023)
+Packed versions taken from the Terrain3D demo project. Everything else in this folder was generated for Surfside.

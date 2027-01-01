@@ -15,9 +15,10 @@ const WALKABLE_NORMAL_Y := 0.7       # Source's floor test: planes steeper than 
 const COYOTE_SEC := 0.12              # coyote time: a jump still fires this long after walking off a floor (falling only)
 const JUMP_BUFFER_SEC := 0.0        # Source has no jump buffer: jump only fires on the tick the key is pressed (set > 0 to forgive early presses)
 const M_YAW_DEG := 0.022             # CS m_yaw
-const SIDEWAYS_GRAVITY_SCALE := 0.2  # while holding A or D on a sideways face, gravity is this fraction (1 = normal)
-const SIDEWAYS_STICK_U := 40.0       # while holding A or D, push this many Source units per second into the face
 const FALL_RESET_SEC := 2.0          # falling this long in a row, with nothing under or beside us, resets to the checkpoint
+const HOLD_SEC := 0.35               # a respawn waits at least this long, so a key still held down doesn't throw you straight back in
+const VIEW_FOV := Vector2(100.0, 116.0)   # degrees across the screen, at a standstill and at full speed
+const VIEW_LEAN_DEG := 3.5
 const THIRD_PERSON_OFFSET := Vector3(0.0, 0.3, 2.8)   # camera position behind the eyes in third person (metres)
 
 @export_group("Source convars")
@@ -36,10 +37,6 @@ const THIRD_PERSON_OFFSET := Vector3(0.0, 0.3, 2.8)   # camera position behind t
 @export_group("Mouse")
 @export var sensitivity := 2.5        # CS "sensitivity"
 
-## Emitted when the player falls off a sideways obstacle (lets go of the face in the air).
-## The main scene restarts the run from the beginning.
-signal glided_off_sideways
-
 ## Emitted after FALL_RESET_SEC of falling with no floor or surf contact. The main scene sends
 ## the player back to the last checkpoint.
 signal fell_too_long
@@ -51,10 +48,15 @@ var _coyote := 0.0
 var _last_yaw := 0.0
 var _jump_was_down := false
 var _surfing := false
-var _on_sideways := false             # touched a sideways face (meta "sideways_surf") last tick
-var _sideways_normal := Vector3.ZERO  # average outward normal of those faces
 var _fall_time := 0.0                # seconds of falling in a row with no contact
 var third_person := false            # Q toggles: first person (crosshair only) or the surfer seen from behind
+var ramp := -1                       # index of the last ramp touched, -1 before the first
+var _held := false                   # waiting in the air after a respawn, until a movement key is pressed
+var _held_velocity := Vector3.ZERO
+var _held_time := 0.0
+var _lean_to := 0.0                  # which way the face under us leans, for the camera
+var _lean := 0.0
+var _ground_up := Vector3.UP         # normal of the surface under the board
 var _model: SurferModel
 
 
@@ -80,7 +82,7 @@ func _ready() -> void:
 	add_child(head)
 
 	camera = Camera3D.new()
-	camera.fov = 90.0
+	camera.fov = VIEW_FOV.x
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.near = 0.05
 	camera.far = 3000.0
@@ -98,7 +100,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89.0), deg_to_rad(89.0))
 
 
+## First person only: the view widens with speed and leans a little with the ramp.
+func _process(delta: float) -> void:
+	var k := clampf((get_speed_units() - 450.0) / 750.0, 0.0, 1.0)
+	camera.fov = lerpf(camera.fov, lerpf(VIEW_FOV.x, VIEW_FOV.y, k), 1.0 - exp(-4.0 * delta))
+	_lean = lerpf(_lean, _lean_to * VIEW_LEAN_DEG if is_surfing() else 0.0, 1.0 - exp(-6.0 * delta))
+	camera.rotation.z = deg_to_rad(_lean)
+	if third_person:
+		_model.lie_on(global_basis.inverse() * _ground_up, 1.0 - exp(-10.0 * delta))
+
+
 func _physics_process(delta: float) -> void:
+	if _held:
+		_held_time += delta
+		for key in ["move_left", "move_right", "move_forward", "jump"]:
+			if _held_time > HOLD_SEC and Input.is_action_pressed(key):
+				_held = false
+		if _held:
+			_last_yaw = rotation.y
+			return
+		velocity = _held_velocity
 	# Yaw rate this tick (rad/s). Positive is a turn to the left in Godot.
 	var yaw_rate := wrapf(rotation.y - _last_yaw, -PI, PI) / maxf(delta, 0.0001)
 	_last_yaw = rotation.y
@@ -129,13 +150,6 @@ func _physics_process(delta: float) -> void:
 		_coyote = 0.0
 		jumped = true
 
-	# Sideways surf: touching a sideways face in the air while holding A or D keeps you on it.
-	# Gravity is cut and the player is pushed gently into the face. Let go and you glide off.
-	var sticking := _on_sideways and not grounded and _strafe_held()
-	var gravity_scale := SIDEWAYS_GRAVITY_SCALE if sticking else 1.0
-	if sticking:
-		velocity -= _sideways_normal * SIDEWAYS_STICK_U * UNIT
-
 	if grounded and not jumped:
 		# Ground: friction, then ground acceleration. No gravity while we stand on floor.
 		velocity.y = 0.0
@@ -144,13 +158,13 @@ func _physics_process(delta: float) -> void:
 	else:
 		# Air. This also covers surf ramps, because is_on_floor() is false on them.
 		# Jumping from the ground skips friction this tick, which is what keeps bhop speed.
-		velocity.y -= gravity_u * UNIT * 0.5 * delta * gravity_scale
+		velocity.y -= gravity_u * UNIT * 0.5 * delta
 		_air_accelerate(wish_dir, wish_speed, air_accelerate, delta)
 		# Air turn gain: A (axis -1) with a left turn (positive yaw rate), or D with a right turn,
 		# gives a small push along your direction of travel.
 		var strafe := Input.get_axis("move_left", "move_right")
 		var horiz := Vector3(velocity.x, 0.0, velocity.z)
-		if not sticking and strafe != 0.0 and signf(yaw_rate) == -signf(strafe) and absf(yaw_rate) > 0.05 and horiz.length() > 0.1:
+		if strafe != 0.0 and signf(yaw_rate) == -signf(strafe) and absf(yaw_rate) > 0.05 and horiz.length() > 0.1:
 			var turn_scale := minf(absf(yaw_rate) / 2.0, 1.0)
 			velocity += horiz.normalized() * air_turn_gain_u * UNIT * turn_scale * delta
 
@@ -173,33 +187,23 @@ func _physics_process(delta: float) -> void:
 
 	# Surfing = touching a steep plane (not walkable) this tick. Used for the surf sound.
 	_surfing = false
-	for i in get_slide_collision_count():
-		var ny := get_slide_collision(i).get_normal().y
-		if ny > 0.05 and ny < WALKABLE_NORMAL_Y:
-			_surfing = true
-
-	# Sideways faces touched this tick. Remembered for the next tick's stick and gravity.
-	var was_on_sideways := _on_sideways
-	_on_sideways = false
-	var face_sum := Vector3.ZERO
+	_ground_up = Vector3.UP
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
-		var n := hit.get_normal()
-		var body: Object = hit.get_collider()
-		if body != null and body.has_meta("sideways_surf") and absf(n.y) < WALKABLE_NORMAL_Y:
-			_on_sideways = true
-			face_sum += n
-	if _on_sideways and face_sum.length() > 0.001:
-		_sideways_normal = face_sum.normalized()
-	# Lost the face in the air without jumping: that's a fall off the obstacle.
-	if was_on_sideways and not _on_sideways and not is_on_floor() and not jumped:
-		glided_off_sideways.emit()
+		var ny := hit.get_normal().y
+		if ny > 0.05 and ny < WALKABLE_NORMAL_Y:
+			_surfing = true
+			_ground_up = hit.get_normal()
+			_lean_to = signf(global_transform.basis.x.dot(hit.get_normal()))
+			var body := hit.get_collider() as Node
+			if body and body.has_meta("ramp"):
+				ramp = body.get_meta("ramp")
 
 	if not grounded or jumped:
-		velocity.y -= gravity_u * UNIT * 0.5 * delta * gravity_scale
+		velocity.y -= gravity_u * UNIT * 0.5 * delta
 
 	# Falling for FALL_RESET_SEC in a row, with no floor and no surf contact, resets the run.
-	var touching := is_on_floor() or _surfing or _on_sideways
+	var touching := is_on_floor() or _surfing
 	if touching or velocity.y >= 0.0:
 		_fall_time = 0.0
 	else:
@@ -207,11 +211,6 @@ func _physics_process(delta: float) -> void:
 		if _fall_time >= FALL_RESET_SEC:
 			_fall_time = 0.0
 			fell_too_long.emit()
-
-
-## True while holding A or D (either strafe key).
-func _strafe_held() -> bool:
-	return Input.get_axis("move_left", "move_right") != 0.0
 
 
 func _wish_direction() -> Vector3:
@@ -280,26 +279,32 @@ func is_surfing() -> bool:
 	return _surfing and not is_on_floor()
 
 
-## True while touching a sideways face in the air (the face is tagged with meta "sideways_surf").
-func is_on_sideways() -> bool:
-	return _on_sideways and not is_on_floor()
-
-
-## Average normal of the sideways faces touched last tick, pointing from the wall into the lane.
-func sideways_normal() -> Vector3:
-	return _sideways_normal
-
-
 ## Horizontal speed in Source units per second (what a KZ speedometer shows).
 func get_speed_units() -> float:
 	return Vector2(velocity.x, velocity.z).length() / UNIT
 
 
+## Puts the player in the air on the way to a ramp, facing along vel, and waits for a movement key.
+## Then they fly on with that speed, so a retry starts at racing pace.
+func hold_at(pos: Vector3, vel: Vector3) -> void:
+	teleport_to(pos)
+	rotation.y = atan2(-vel.x, -vel.z)
+	_last_yaw = rotation.y
+	head.rotation.x = deg_to_rad(-9.0)
+	_held = true
+	_held_time = 0.0
+	_held_velocity = vel
+
+
+func is_held() -> bool:
+	return _held
+
+
 func teleport_to(pos: Vector3) -> void:
+	_held = false
 	global_position = pos
 	velocity = Vector3.ZERO
 	_jump_buffer = 0.0
-	_on_sideways = false
 	_fall_time = 0.0
 	reset_physics_interpolation()
 

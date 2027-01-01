@@ -361,15 +361,15 @@ static func material_for(key: String) -> StandardMaterial3D:
 			m.albedo_color = Color(0.78, 0.36, 0.32)
 			m.roughness = 0.4
 		"hair":
-			m.albedo_color = Color(0.96, 0.84, 0.46)
+			m.albedo_color = Color(0.98, 0.76, 0.28)
 			m.roughness = 0.42
 			m.metallic_specular = 0.7
 		"hair_light":
-			m.albedo_color = Color(1.0, 0.92, 0.62)
+			m.albedo_color = Color(1.0, 0.85, 0.42)
 			m.roughness = 0.36
 			m.metallic_specular = 0.8
 		"hair_dark":
-			m.albedo_color = Color(0.88, 0.68, 0.34)
+			m.albedo_color = Color(0.84, 0.56, 0.18)
 			m.roughness = 0.5
 		"collar":
 			m.albedo_color = SHIRT_RED
@@ -397,8 +397,8 @@ static func material_for(key: String) -> StandardMaterial3D:
 			m.albedo_color = Color(0.93, 0.28, 0.6)
 			m.roughness = 0.3
 			m.metallic_specular = 0.6
-		"teal":
-			m.albedo_color = Color(0.15, 0.78, 0.82)
+		"board_pink":
+			m.albedo_color = Color(1.0, 0.16, 0.44)
 			m.roughness = 0.22
 			m.clearcoat_enabled = true
 			m.clearcoat = 0.6
@@ -410,7 +410,7 @@ static func material_for(key: String) -> StandardMaterial3D:
 			m.clearcoat = 0.6
 			m.clearcoat_roughness = 0.15
 		"fin":
-			m.albedo_color = Color(0.05, 0.42, 0.46)
+			m.albedo_color = Color(1.0, 0.80, 0.12)
 			m.roughness = 0.22
 			m.clearcoat_enabled = true
 			m.clearcoat = 0.6

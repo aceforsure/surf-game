@@ -3,8 +3,10 @@ extends SceneTree
 ## Run from the project folder:
 ##   /home/claude/godot-bin --headless --path . --script res://tests/movement_test.gd
 
-const SAND_START := Vector3(60.0, 0.2, -10.0)     # long flat sand runway (sand top is y = 0)
+const SAND_START := Vector3(0.0, 400.02, 150.0)   # the far end of the test floor
 const STRAFE_OFFSET := -0.05                   # radians: view slightly behind velocity, strafe right
+
+const FLOOR := Vector3(0.0, 400.0, 0.0)
 
 var _main
 var _player: SurfPlayer
@@ -41,6 +43,9 @@ func _physics_process(_delta: float) -> bool:
 			print("ERROR: SurfPlayer not found")
 			quit(1)
 			return true
+		# A wide flat floor high above the island, so the ground checks have room to run.
+		MapKit.box(_main, Vector3(400.0, 1.0, 400.0), FLOOR + Vector3.DOWN * 0.5, Color.GRAY, Basis.IDENTITY)
+		_player.teleport_to(FLOOR + Vector3.UP * 0.02)
 		_begin(0)
 		return false
 
@@ -99,16 +104,16 @@ func _physics_process(_delta: float) -> bool:
 					_check(_air_peak > _takeoff_speed + 20.0, "air strafing gains speed",
 						"takeoff=%.1f u/s peak_in_air=%.1f u/s" % [_takeoff_speed, _air_peak])
 					_begin(4)
-		4:  # surf plane 1: start just off the inner face of the left channel slab, no input
+		4:  # a surf ramp: start just off the middle of the first ramp's face, no input
 			if _t == 1:
-				# Route point 0 is the first vee's midpoint. The left slab's centre sits at (-2.08, +2.16)
-				# from it, and its inner face leans out at 50 degrees; start 0.3 m off that face.
-				_player.teleport_to((_main.route[0] as Vector3) + Vector3(-1.70, 2.48, 0.0))
+				var ramp: Dictionary = _main.course()["ramps"][0]
+				var frame: Dictionary = ramp["frames"][(ramp["frames"] as Array).size() / 2]
+				_player.teleport_to(SurfCourse.face_point(frame, ramp["face"], 0.85, 0.5) - (frame["toward"] as Vector3) * SurfCourse.HULL_HALF)
 				_min_y = INF
-			if _t == 60:
+			if _t == 40:
 				var s := _player.get_speed_units()
 				_check(not on_floor and s > 100.0 and _min_y > -1.0, "surf plane: slides and gains speed",
-					"speed=%.1f u/s after 60 ticks, lowest y=%.2f" % [s, _min_y])
+					"speed=%.1f u/s after 40 ticks, lowest y=%.2f" % [s, _min_y])
 				_begin(5)
 		5:
 			print("SUMMARY: %d/%d passed" % [_passed, _total])

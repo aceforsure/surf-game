@@ -1,7 +1,7 @@
 # Surfside
 
 A chill surf-racing game with Counter-Strike KZ style movement: source-engine air strafing, coyote
-time, air turning, and surf channels. One course, Surfer's Paradise, shared lobby with friends, and an update launcher.
+time, air turning, and surf ramps. One course, Surfer's Paradise, shared lobby with friends, and an update launcher.
 
 Version: see `version.txt`.
 
@@ -38,42 +38,44 @@ best times that the server has received during the session.
 
 | Key | Action |
 | --- | --- |
-| W A S D / arrows | Move |
-| Mouse | Look |
-| Space | Jump. With auto-hop off, tap Space on each landing like KZ. Jumps still work for a moment after you roll off an edge (coyote time) |
-| B | Auto bunny-hop on or off. On means holding Space keeps you hopping |
-| R | Restart the run from the start platform |
-| E | Go to your last checkpoint |
-| Tab (hold) | Scoreboard: every player's best times |
+| D / A | Hold D on an orange ramp, A on a teal one. Let go and you slide off |
+| Mouse | Look along the ramp, a little into the turn |
+| W | Run off the start deck |
+| Space | Jump |
+| R | Restart from the start deck |
+| E | Drop back in at your last ramp |
+| Q | First person (crosshair only) or third person |
+| Tab (hold) | Best times |
 | L | Lobby (host, join, solo) |
-| - / = | Mouse sensitivity down / up |
-| Esc | Show the controls panel and free the mouse (press again to capture it) |
-| Q | Switch between first person (crosshair only) and third person (your surfer seen from behind) |
-| G | Global light (SDFGI) on or off. It is on by default |
-| M | Music on / off |
-| [ / ] | Music volume down / up |
+| G | Graphics: High, Medium or Low. Medium is the default |
+| F11 | Full screen |
+| - / = | Mouse sensitivity |
+| B | Auto bunny-hop |
+| M, [ and ] | Music on or off, quieter, louder |
+| Esc | Show the controls and free the mouse |
 
-In the air, hold **A** or **D** and turn the mouse the same way (A with a left turn, D with a right turn) to
-gain a little speed. The gain is slight, so it helps you build speed over a run rather than in one jump.
+In the air, hold A or D and turn the mouse the same way to gain a little speed.
 
 ## Course
 
-**Surfer's Paradise** is the only course. It is a closed tunnel of ten V-shaped surf channels, with walls,
-a roof, and a beach room inside: palms, towels, umbrellas, beach balls, and a volleyball net. The
-channels are the surf faces. Glide down their sides and keep your speed; the run has only a few landings.
+**Surfer's Paradise** is sixteen single ramps down a canyon on an island, about 25 seconds for a clean run.
+Ramps stand on alternating sides with gaps of 6 to 26 m between them. Touching the sand, or coming to a stop
+on a ramp, is a wipeout: you hang in the air before your last ramp until you press a key, then drop in at speed.
 
-### Surfing the channels
+### Changing the course
 
-- Land on a channel's inner face and let gravity carry you down it. Holding W adds speed; you don't need it.
-- Holding A or D in the air steers you with the mouse, as above.
-- Falling off the course, or into a channel with nothing under you for 2 seconds, sends you back to your last
-  checkpoint.
+The ramps are the `RAMPS` table in `scripts/surf_course.gd`. Each one is placed where a rider leaving the ramp
+before it would land, so changing one moves all that follow. The island is carved round the course, so bake it again afterwards (Python needs numpy, scipy
+and Pillow):
 
-### Falls
+```
+mkdir -p /tmp/island
+godot --headless --path . --script res://tools/dump_course.gd -- /tmp/island/course.json
+python3 tools/bake_island.py /tmp/island
+godot --headless --path . --script res://tools/bake_island.gd -- /tmp/island
+```
 
-- Falling for 2 seconds in a row with nothing under or beside you sends you back to your last checkpoint.
-- Falling below the course also sends you back to your last checkpoint.
-- Checkpoints are placed at the start of each channel.
+Then ride it with the test bot: `godot --headless --fixed-fps 128 --path . --script res://tests/course_run.gd`.
 
 ## Updates (launcher)
 
@@ -83,12 +85,13 @@ update address for a newer version, downloads the game zip, checks its SHA-256 c
 
 To publish an update:
 
-1. Bump `version.txt` (for example `0.6.1`), and the version in `export_presets.cfg`.
+1. Bump `version.txt` and the version in `export_presets.cfg`, and add an entry at the top of
+   `patch_notes.json`. The launcher shows those notes.
 2. Run `GODOT=<path to Godot 4.4 or newer> python3 tools/make_update.py <folder-URL>`, where the
    URL is where the files will be hosted. This exports `build/Surfside.exe`, creates
    `dist/Surfside-<version>.zip` and `dist/latest.json`.
-3. Upload both files to the hosting location (for example a GitHub release).
-4. Friends open the launcher and press **Download**, then **Play**.
+3. Upload both files to the hosting location.
+4. Friends open the launcher and press the big button: it says Update, then Play.
 
 Windows may show a SmartScreen warning for the unsigned launcher and game. Choose **More info**,
 then **Run anyway**. If Windows blocks the files after unzipping, right-click the zip, choose
@@ -96,28 +99,26 @@ then **Run anyway**. If Windows blocks the files after unzipping, right-click th
 
 ## Project layout
 
-- `scripts/main.gd` scene root: course loading, environment, music, input, lobby and multiplayer hookup
-- `scripts/surf_player.gd` the Source-style player movement
-- `scripts/net.gd` multiplayer: joining, relaying positions, course changes, finish messages
-- `scripts/remote_player.gd` other players' surfers, smoothed between updates
-- `scripts/lobby.gd` host / join / solo screen
-- `scripts/hud.gd` timer, speed, messages, menu, players online, version
-- `scripts/map_kit.gd` shared course builder, `map_sunny_shore.gd` and `map_jungle.gd` are the two courses
-- `shaders/` water and sand
-- `audio/` synthwave music and surf sound (both original)
-- `scripts/materials.gd` procedural sandstone, wood and lattice textures (no image files)
-- `tests/` checks: `movement_test.gd` (movement), `course_run.gd` (a bot that finishes both courses,
-  and checks roof clearance), `sideways_test.gd` (sideways surf: ride, glide-off and restart),
-  `net_test.gd` (two-process multiplayer check), `screenshot.gd` (still frames)
-- `tools/make_update.py` builds the update zip and manifest
+- `scripts/main.gd` scene root: map loading, lighting, graphics levels, music, input, wipeouts, multiplayer hookup
+- `scripts/surf_player.gd` the Source-style movement
+- `scripts/surf_course.gd` the ramps: layout, respawn points and collision. `ramp_look.gd` paints them
+- `scripts/island.gd` ground, sea, stream, waterfalls and plants, from `art/island/island.res`. `flora.gd` builds the plants
+- `scripts/scenery.gd` decks, bunting, and beach life, from the parts in `beach_props.gd`, `beach_sea.gd` and `prop_kit.gd`
+- `scripts/surfer_model.gd` the surfer
+- `scripts/net.gd`, `remote_player.gd`, `invite_code.gd` multiplayer
+- `scripts/lobby.gd`, `hud.gd`, `scoreboard.gd` screens
+- `shaders/` ground, ramps, plants, sea, stream, waterfall and sky
+- `tools/` baking the island, packing an update, and `render_art.gd` for the launcher's pictures
+- `SurfsideLauncher/` the launcher, its own Godot project
+
+Cliff and grass textures are CC0 from ambientCG (`art/textures/CREDITS.txt`). Fonts are Montserrat and DM Sans (OFL).
 
 ## Running the checks
 
 ```
 godot --headless --path . --import
-godot --headless --path . --script res://tests/movement_test.gd
-godot --headless --path . --script res://tests/course_run.gd
-godot --headless --path . --script res://tests/sideways_test.gd
+godot --headless --fixed-fps 128 --path . --script res://tests/course_run.gd
+godot --headless --path . --script res://tests/movement_test.gd      (also coyote, air_turn, welcome, invite)
 godot --headless --path . --script res://tests/net_test.gd -- host     (in one terminal)
 godot --headless --path . --script res://tests/net_test.gd -- client   (in another)
 ```

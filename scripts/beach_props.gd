@@ -1,40 +1,12 @@
 class_name BeachProps
 extends RefCounted
-## Beach scenery for Surfer's Paradise: towels with people on them (lying or sitting, with sunglasses),
-## striped umbrellas on tilted poles, loungers, surfboards stuck nose-first in the sand, coolers with lids
-## and handles, beach bags and a few sand castles by the water's edge. Visual only: nothing here has
-## collision, so the surf player and the bot cannot touch any of it.
-##
-## Use: BeachProps.build(parent) once, AFTER MapSunnyShore.build(parent). The build reads the course
-## roof footprint (the roof's "roof_size" meta) and the palm bases (palm nodes have Trunk and Crown
-## children) from the same parent, and keeps every prop outside the roof footprint plus KEEP_MARGIN
-## and clear of each palm base. With no roof under parent it falls back to FALLBACK_FOOTPRINT and
-## warns. Everything goes under one "BeachProps" node. Coordinates are metres in parent's space,
-## with the sand's top face at y = 0 (see MapSunnyShore.SAND_CENTER and SAND_SIZE).
-##
-## Placement is deterministic (a fixed seed), so the beach looks the same on every run. Palm trees are
-## not added: MapSunnyShore already plants PALM_COUNT of them. Each prop node is tagged with meta
-## "kind" (group, towel, person, umbrella, surfboard, cooler, bag, castle) so tests can count them.
-## Towel cloth, the towel patterns, the canopy and the board come from PropKit.
+## Parts for a busy beach: towel groups with people, umbrellas, loungers, coolers, bags, surfboards and
+## sand castles. Visual only. Scenery decides where they go. Towel cloth, patterns, the canopy and the
+## board come from PropKit.
 
-const SEED := 4242
-const GROUP_COUNT := 20          # towel groups along the beach
-const BAND_NEAR := 60.0          # m from the course centreline: nearest a group may stand
-const BAND_FAR := 140.0          # m from the centreline: furthest a group may stand
-const Z_NEAR := 60.0             # groups lie between Z_FAR and Z_NEAR (behind the start to past the finish)
-const Z_FAR := -340.0
-const KEEP_MARGIN := 8.0         # m kept clear around the roof footprint
-const PALM_CLEAR := 8.0          # m kept clear of each palm base (a group reaches about 4.5 m from its centre)
-const GROUP_SPACING := 16.0      # m between group centres
-const SAND_MARGIN := 10.0        # m kept clear of the sand's edge (the foam line is 3 m wide inside it)
-const BOARD_COUNT := 6
-const BOARD_CLEAR := 9.0         # m from any group centre
 const BOARD_TILT := 60.0         # degrees: the board stands nose-down in the sand
 const BOARD_HALF_LEN := 1.2      # m: half the board's length (2.4 m)
 const BOARD_SINK := 0.08         # m the nose is pushed into the sand
-const CASTLE_INSET := 11.0       # m from the foam line
-const MAX_TRIES := 2000
-const FALLBACK_FOOTPRINT := Rect2(-100.0, -320.0, 140.0, 340.0)
 const LOUNGER_CHANCE := 0.3
 
 const TOWEL_SIZE := Vector3(0.95, 0.03, 1.9)
@@ -67,132 +39,9 @@ const BOARD_COLORS := [RED, YELLOW, TEAL, PINK, ORANGE]
 const BOARD_STRINGER := Color(0.12, 0.2, 0.42)
 
 
-## Builds the beach props under parent (one "BeachProps" node). Call after MapSunnyShore.build(parent).
-static func build(parent: Node3D) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = SEED
-	var footprint := _roof_footprint(parent)
-	var palms := _palm_bases(parent)
-	var home := Node3D.new()
-	home.name = "BeachProps"
-	parent.add_child(home)
-
-	var anchors: Array = []     # centres of groups and boards placed so far, in XZ
-	var groups := 0
-	var tries := 0
-	while groups < GROUP_COUNT and tries < MAX_TRIES:
-		tries += 1
-		var spot: Variant = _pick_spot(rng, footprint, palms, anchors, GROUP_SPACING)
-		if spot == null:
-			continue
-		var centre: Vector2 = spot
-		var group := Node3D.new()
-		group.name = "TowelGroup"
-		group.set_meta("kind", "group")
-		group.transform = Transform3D(Basis(Vector3.UP, rng.randf_range(-PI, PI)), Vector3(centre.x, 0.0, centre.y))
-		home.add_child(group)
-		_build_group(group, rng)
-		anchors.append(centre)
-		groups += 1
-
-	var boards := 0
-	tries = 0
-	while boards < BOARD_COUNT and tries < MAX_TRIES:
-		tries += 1
-		var spot_b: Variant = _pick_spot(rng, footprint, palms, anchors, BOARD_CLEAR)
-		if spot_b == null:
-			continue
-		var at: Vector2 = spot_b
-		_surfboard(home, Vector3(at.x, 0.0, at.y), rng.randf_range(-PI, PI), _pick(rng, BOARD_COLORS))
-		anchors.append(at)
-		boards += 1
-
-	# Sand castles by the water's edge: just inside the sea side of the sand, on both edges.
-	var sand := _sand_rect()
-	var castle_spots: Array = [
-		Vector2(-50.0, sand.end.y - CASTLE_INSET),
-		Vector2(95.0, sand.end.y - CASTLE_INSET),
-		Vector2(sand.end.x - CASTLE_INSET, -80.0),
-		Vector2(sand.position.x + CASTLE_INSET, 40.0),
-	]
-	for spot_c in castle_spots:
-		var at_c: Vector2 = spot_c
-		_castle(home, Vector3(at_c.x, 0.0, at_c.y))
-
-
-## The course footprint in XZ: the union of every roof under parent, or the fallback if there is none.
-static func _roof_footprint(parent: Node3D) -> Rect2:
-	var found := false
-	var footprint := Rect2()
-	for c in parent.get_children():
-		if c is Node3D and c.has_meta("roof_size"):
-			var size: Vector3 = c.get_meta("roof_size")
-			var pos: Vector3 = (c as Node3D).position
-			var r := Rect2(pos.x - size.x * 0.5, pos.z - size.z * 0.5, size.x, size.z)
-			footprint = r if not found else footprint.merge(r)
-			found = true
-	if not found:
-		push_warning("BeachProps: no course roof under %s, using the fallback footprint. Call build after MapSunnyShore.build." % parent.name)
-		return FALLBACK_FOOTPRINT
-	return footprint
-
-
-## XZ bases of the palm trees under parent (their root nodes hold Trunk and Crown children).
-static func _palm_bases(parent: Node3D) -> Array:
-	var out: Array = []
-	for c in parent.get_children():
-		if c is Node3D and c.has_node("Trunk") and c.has_node("Crown"):
-			var pos: Vector3 = (c as Node3D).position
-			out.append(Vector2(pos.x, pos.z))
-	return out
-
-
-static func _sand_rect() -> Rect2:
-	var size: Vector3 = MapSunnyShore.SAND_SIZE
-	var centre: Vector3 = MapSunnyShore.SAND_CENTER
-	return Rect2(centre.x - size.x * 0.5, centre.z - size.z * 0.5, size.x, size.z)
-
-
-## The x ranges of the band that lie outside the roof footprint, on each side of the course.
-static func _band_sides(footprint: Rect2) -> Array:
-	var sides: Array = []
-	var right_lo := maxf(BAND_NEAR, footprint.end.x + KEEP_MARGIN)
-	if right_lo < BAND_FAR:
-		sides.append(Vector2(right_lo, BAND_FAR))
-	var left_hi := minf(-BAND_NEAR, footprint.position.x - KEEP_MARGIN)
-	if left_hi > -BAND_FAR:
-		sides.append(Vector2(-BAND_FAR, left_hi))
-	return sides
-
-
-## A random XZ spot in the band that is on the sand, clear of the roof, the palms and the other spots.
-static func _pick_spot(rng: RandomNumberGenerator, footprint: Rect2, palms: Array, anchors: Array, spacing: float) -> Variant:
-	var sides := _band_sides(footprint)
-	if sides.is_empty():
-		return null
-	var keep_out := footprint.grow(KEEP_MARGIN)
-	var sand := _sand_rect().grow(-SAND_MARGIN)
-	for _attempt in 60:
-		var side: Vector2 = sides[rng.randi_range(0, sides.size() - 1)]
-		var p := Vector2(rng.randf_range(side.x, side.y), rng.randf_range(Z_FAR, Z_NEAR))
-		if keep_out.has_point(p) or not sand.has_point(p):
-			continue
-		if _near_any(p, palms, PALM_CLEAR) or _near_any(p, anchors, spacing):
-			continue
-		return p
-	return null
-
-
-static func _near_any(p: Vector2, points: Array, radius: float) -> bool:
-	for q in points:
-		if p.distance_to(q) < radius:
-			return true
-	return false
-
-
 ## One towel group: 2 to 4 towels, each with a person, and sometimes an umbrella, a cooler, a bag and a lounger.
 ## Positions inside the group are local to it, so the whole group turns with its yaw.
-static func _build_group(group: Node3D, rng: RandomNumberGenerator) -> void:
+static func build_group(group: Node3D, rng: RandomNumberGenerator) -> void:
 	var count := rng.randi_range(2, 4)
 	var first_x := -TOWEL_SPACING * float(count - 1) * 0.5
 	var last_x := first_x + TOWEL_SPACING * float(count - 1)
@@ -320,7 +169,7 @@ static func _lounger(group: Node3D, pos: Vector3, rng: RandomNumberGenerator) ->
 
 
 ## A sand castle: three stacked tiers, battlements round the bottom tier and a flag. Tagged "castle".
-static func _castle(home: Node3D, pos: Vector3) -> void:
+static func castle(home: Node3D, pos: Vector3) -> void:
 	var castle := Node3D.new()
 	castle.name = "SandCastle"
 	castle.set_meta("kind", "castle")
@@ -338,7 +187,7 @@ static func _castle(home: Node3D, pos: Vector3) -> void:
 
 ## A surfboard stuck nose-first in the sand at BOARD_TILT degrees, with its fins at the tail (up top).
 ## The board's mesh runs along its Y axis, so it is turned to lie along Z, with its deck facing up.
-static func _surfboard(home: Node3D, pos: Vector3, yaw: float, color: Color) -> void:
+static func surfboard(home: Node3D, pos: Vector3, yaw: float, color: Color) -> void:
 	var tilt := deg_to_rad(BOARD_TILT)
 	var board := Node3D.new()
 	board.name = "Surfboard"

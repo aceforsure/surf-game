@@ -24,7 +24,7 @@ const CONTROLS := [
 	["- and =", "Sensitivity"],
 	["M", "Pause music"],
 	["[ and ]", "Music volume"],
-	["G", "Global light"],
+	["G", "Graphics quality"],
 	["Esc", "Show or hide this panel"],
 ]
 

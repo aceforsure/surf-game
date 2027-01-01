@@ -11,14 +11,15 @@ const MAX_SNAPSHOTS := 12
 var display_name := "Surfer"
 var _snaps: Array = []         # each entry: [arrival time in seconds, position, yaw]
 var _tag: Label3D
+var _model: SurferModel
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
-	var model := SurferModel.new()
-	add_child(model)
-	_show_on_main_layer(model)   # our own camera hides layer 2, so their head must be on layer 1
+	_model = SurferModel.new()
+	add_child(_model)
+	_show_on_main_layer(_model)   # our own camera hides layer 2, so their head must be on layer 1
 
 	_tag = Label3D.new()
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -48,6 +49,19 @@ func set_target(pos: Vector3, yaw: float) -> void:
 	_snaps.append([_now(), pos, yaw])
 	while _snaps.size() > MAX_SNAPSHOTS:
 		_snaps.pop_front()
+
+
+## Finds the ramp or deck under the player, so the board lies on it.
+func _physics_process(delta: float) -> void:
+	var from := global_position + Vector3.UP * 0.9
+	var normal := Vector3.UP
+	var nearest := INF
+	for d: Vector3 in [Vector3.DOWN * 1.6, global_basis.x * 1.3 + Vector3.DOWN * 0.9, -global_basis.x * 1.3 + Vector3.DOWN * 0.9]:
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + d))
+		if not hit.is_empty() and from.distance_to(hit["position"]) < nearest and not hit["collider"] is CharacterBody3D:
+			nearest = from.distance_to(hit["position"])
+			normal = hit["normal"]
+	_model.lie_on(global_basis.inverse() * normal, 1.0 - exp(-10.0 * delta))
 
 
 func _process(_delta: float) -> void:

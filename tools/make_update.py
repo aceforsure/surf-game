@@ -64,6 +64,13 @@ def main() -> None:
         "sha256": sha,
         "notes": "",
     }
+    # Older launchers offer this one. Raise it together with LAUNCHER_VERSION in launcher.gd.
+    manifest["launcher"] = {"version": "1.0.0", "url": "https://github.com/aceforsure/surf-game/raw/main/downloads/SurfsideLauncher-Windows.zip"}
+    # The launcher shows these on its Home and Patch notes tabs.
+    with open(os.path.join(ROOT, "patch_notes.json"), encoding="utf-8") as f:
+        manifest["news"] = json.load(f)
+    if manifest["news"][0]["version"] != version:
+        sys.exit(f"patch_notes.json starts with {manifest['news'][0]['version']}, but version.txt says {version}.")
     with open(os.path.join(dist, "latest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")

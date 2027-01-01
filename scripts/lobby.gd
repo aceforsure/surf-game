@@ -2,21 +2,20 @@ class_name SurfLobby
 extends CanvasLayer
 ## The lobby: your name, then either host a game and share the invite code, or paste a friend's
 ## code to join. Solo play needs no connection. No addresses are shown: the invite code carries them.
-## The screen is a beach scene (sky, sea, palms) with the surfer beside the menu card. The art lives
-## in res://art and is optional: without it the lobby falls back to a plain sky colour.
+## Behind it is a picture from the course, the same one the launcher shows (tools/render_art.gd).
 
 signal host_pressed(player_name: String, port: int)
 signal join_pressed(player_name: String, ip: String, port: int)
 signal solo_pressed(player_name: String)
 
 const DEFAULT_PORT := 7777
-const SCENE_PATH := "res://art/scene_bg.png"
-const SURFER_PATH := "res://art/surfer.png"
-const LOGO_PATH := "res://art/logo.png"
+const SCENE_PATH := "res://art/hero.jpg"
+const LOGO_PATH := "res://art/wordmark.png"
+const NIGHT := Color(0.012, 0.050, 0.105)
 const SKY_COLOR := Color(0.36, 0.74, 0.95)
-const TEAL := Color(0.15, 0.78, 0.82)
-const ORANGE := Color(0.98, 0.56, 0.14)
-const PANEL_BG := Color(0.06, 0.09, 0.13, 0.93)
+const HEADING := Color(1.0, 0.62, 0.22)            # small headings
+const ORANGE := Color(1.0, 0.36, 0.26)          # the main action
+const QUIET := Color(1.0, 1.0, 1.0, 0.14)
 const MUTED := Color(0.62, 0.7, 0.76)
 const TEXT := Color(0.96, 0.97, 0.98)
 
@@ -66,20 +65,17 @@ func _ready() -> void:
 		var logo := TextureRect.new()
 		logo.texture = load(LOGO_PATH)
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.custom_minimum_size = Vector2(0, 96)
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		logo.custom_minimum_size = Vector2(430, 101)
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(logo)
 	else:
 		var title := _label("SURFSIDE", 34, ORANGE)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(title)
-	var subtitle := _label("Surfer's Paradise", 15, MUTED)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(subtitle)
-	box.add_child(HSeparator.new())
 
-	box.add_child(_label("YOUR NAME", 12, TEAL))
+	box.add_child(_label("YOUR NAME", 12, HEADING))
 	_name_edit = LineEdit.new()
 	_name_edit.text = "Surfer"
 	_name_edit.placeholder_text = "Surfer"
@@ -89,8 +85,8 @@ func _ready() -> void:
 
 	_build_map_row(box)
 
-	box.add_child(_label("PLAY WITH FRIENDS", 12, TEAL))
-	_host_button = _button("Host a game", TEAL, Color(0.04, 0.12, 0.14))
+	box.add_child(_label("PLAY WITH FRIENDS", 12, HEADING))
+	_host_button = _button("Host a game", ORANGE, Color.WHITE)
 	_host_button.pressed.connect(_on_host)
 	box.add_child(_host_button)
 
@@ -104,7 +100,7 @@ func _ready() -> void:
 	_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code_edit.text_submitted.connect(func(_text: String) -> void: _on_join())
 	join_row.add_child(_code_edit)
-	var join_button := _button("Join", ORANGE, Color(0.16, 0.08, 0.02))
+	var join_button := _button("Join", QUIET, TEXT)
 	join_button.custom_minimum_size = Vector2(96, 38)
 	join_button.pressed.connect(_on_join)
 	join_row.add_child(join_button)
@@ -113,7 +109,7 @@ func _ready() -> void:
 	_invite_box.visible = false
 	_invite_box.add_theme_constant_override("separation", 6)
 	box.add_child(_invite_box)
-	_invite_box.add_child(_label("YOUR INVITE CODE", 12, TEAL))
+	_invite_box.add_child(_label("YOUR INVITE CODE", 12, HEADING))
 	var code_row := HBoxContainer.new()
 	code_row.add_theme_constant_override("separation", 10)
 	_invite_box.add_child(code_row)
@@ -121,13 +117,12 @@ func _ready() -> void:
 	_invite_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_invite_label.add_theme_constant_override("outline_size", 0)
 	code_row.add_child(_invite_label)
-	var copy_button := _button("Copy", Color(0.22, 0.28, 0.34), TEXT)
+	var copy_button := _button("Copy", QUIET, TEXT)
 	copy_button.custom_minimum_size = Vector2(90, 38)
 	copy_button.pressed.connect(_on_copy)
 	code_row.add_child(copy_button)
 
-	box.add_child(HSeparator.new())
-	var solo := _button("Play solo", Color(0.22, 0.28, 0.34), TEXT)
+	var solo := _button("Play solo", QUIET, TEXT)
 	solo.pressed.connect(_on_solo)
 	box.add_child(solo)
 
@@ -139,8 +134,6 @@ func _ready() -> void:
 	var hint := _label("Press L to open the lobby again. Hold Tab for the scoreboard.", 12, MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
-
-	_add_surfer(row)
 
 	visible = false
 
@@ -172,20 +165,19 @@ func _add_scene_backdrop() -> void:
 		scene.set_anchors_preset(Control.PRESET_FULL_RECT)
 		scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(scene)
-
-
-## The surfer stands on the right, beside the menu card, holding his board.
-func _add_surfer(row: HBoxContainer) -> void:
-	if not ResourceLoader.exists(SURFER_PATH):
-		return
-	var surfer := TextureRect.new()
-	surfer.texture = load(SURFER_PATH)
-	surfer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	surfer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	surfer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	surfer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	surfer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(surfer)
+	# night falls from the left, so the menu reads over the picture
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.34, 0.68])
+	g.colors = PackedColorArray([Color(NIGHT, 0.94), Color(NIGHT, 0.72), Color(NIGHT, 0.0)])
+	var shade := TextureRect.new()
+	var slope := GradientTexture2D.new()
+	slope.gradient = g
+	shade.texture = slope
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
 
 
 func _on_host() -> void:
@@ -223,7 +215,7 @@ func _on_copy() -> void:
 
 ## The map picker: one card per map, in a row that scrolls sideways when there are many.
 func _build_map_row(box: VBoxContainer) -> void:
-	box.add_child(_label("CHOOSE YOUR MAP", 12, TEAL))
+	box.add_child(_label("CHOOSE YOUR MAP", 12, HEADING))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -292,7 +284,7 @@ func _refresh_map_cards() -> void:
 		sb.bg_color = Color(0.05, 0.08, 0.11, 0.9)
 		sb.set_corner_radius_all(10)
 		sb.set_border_width_all(3)
-		sb.border_color = ORANGE if chosen else TEAL.darkened(0.45)
+		sb.border_color = ORANGE if chosen else Color(1.0, 1.0, 1.0, 0.25)
 		sb.set_content_margin_all(4)
 		frame.add_theme_stylebox_override("panel", sb)
 
@@ -332,11 +324,7 @@ func _button_style(bg: Color) -> StyleBoxFlat:
 
 func _panel_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = PANEL_BG
+	sb.bg_color = Color.TRANSPARENT
 	sb.set_corner_radius_all(16)
-	sb.set_border_width_all(2)
-	sb.border_color = TEAL.darkened(0.3)
-	sb.set_content_margin_all(26)
-	sb.shadow_color = Color(0, 0, 0, 0.5)
-	sb.shadow_size = 12
+	sb.set_content_margin_all(0)
 	return sb

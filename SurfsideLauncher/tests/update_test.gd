@@ -11,7 +11,7 @@ const GOOD := GAME_BASE + "/latest.json"
 const BAD := GAME_BASE + "/bad.json"
 const TIMEOUT_SEC := 180.0
 const GAME := "user://game"
-const NEWEST := "0.8.0"
+const NEWEST := "0.9.0"
 
 var _launcher
 var _stage := 0
@@ -46,15 +46,16 @@ func _process(delta: float) -> bool:
 				return false
 			_check("manifest read: newest is %s" % str(_launcher.latest["version"]), str(_launcher.latest["version"]) == NEWEST)
 			_check("nothing installed before the update", _launcher.installed_version() == "")
-			_check("Play is off before anything is installed", _launcher._play_button.disabled)
-			_launcher.download_update()
+			_check("the button offers to install", _launcher._play_button.caption == "INSTALL" and not _launcher._play_button.disabled)
+			_check("the newest patch notes are shown", _launcher._news_kicker.text == "New in %s" % NEWEST)
+			_launcher._on_big_button()
 			_stage = 1
 		1:
 			_check("update installed as %s" % NEWEST, _launcher.installed_version() == NEWEST)
 			_check("game program unpacked", FileAccess.file_exists(GAME + "/Surfside.exe"))
 			_check("version file unpacked", FileAccess.file_exists(GAME + "/version.txt"))
 			_check("download removed after install", not FileAccess.file_exists("user://download.zip"))
-			_check("Play is on once the game is installed", not _launcher._play_button.disabled)
+			_check("the button says PLAY once the game is installed", _launcher._play_button.caption == "PLAY" and not _launcher._play_button.disabled)
 			_stage = 2
 		2:
 			var head := FileAccess.get_file_as_bytes(GAME + "/Surfside.exe").slice(0, 2)

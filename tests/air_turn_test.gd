@@ -4,7 +4,7 @@ extends SceneTree
 ## Run from the project folder:
 ##   /home/claude/godot-bin --headless --path . --script res://tests/air_turn_test.gd
 
-const START := Vector3(60.0, 30.0, -10.0)   # high above the sand, so the run stays in the air
+const START := Vector3(60.0, 330.0, -10.0)  # high above the island, so the run stays in the air
 const TURN_PER_TICK := 0.03                 # radians of yaw per physics tick (about 1.8 rad/s)
 const RUN_TICKS := 60                       # one second of airtime per run
 

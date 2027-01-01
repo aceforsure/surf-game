@@ -1,0 +1,27 @@
+[
+  {
+    "version": "0.9.0",
+    "title": "One ramp at a time",
+    "body": "A whole new course. Jump from ramp to ramp down a winding canyon, and don't let go: there's sand below.",
+    "points": [
+      "Sixteen single ramps, alternating right and left, with real gaps between them. Orange means hold D, teal means hold A.",
+      "Touch the sand and it's a wipeout. You drop back in at your last ramp, already at speed.",
+      "A real island: sandstone cliffs, waterfalls, a stream, palms, a beach party at the finish and the sea beyond it.",
+      "The surfer rides his board now, and leans with the ramp. So do your friends.",
+      "The view widens as you go faster.",
+      "G switches graphics between High, Medium and Low. F11 is full screen.",
+      "A new launcher."
+    ]
+  },
+  {
+    "version": "0.8.0",
+    "title": "Gliding",
+    "body": "Ramps replaced the running obstacles.",
+    "points": [
+      "A little extra speed for turning into A or D in the air.",
+      "Jumps still count just after you leave an edge.",
+      "Friends move smoothly on your screen.",
+      "Ukulele on the course, synthwave in the lobby."
+    ]
+  }
+]

@@ -5,7 +5,6 @@ extends Node3D
 ## first person (crosshair only) and third person.
 ## - and = change mouse sensitivity.
 
-const KILL_HEIGHT := -15.0
 const COURSE_MUSIC_PATH := "res://audio/ukulele_loop.wav"    # on the course: Hawaii ukulele
 const LOBBY_MUSIC_PATH := "res://audio/synthwave_loop.wav"   # in the lobby: synthwave
 const SURF_SOUND_PATH := "res://audio/surf_slide_loop.wav"
@@ -14,19 +13,29 @@ const WELCOME_VOICE_PATH := "res://audio/welcome_voice.wav"
 const WELCOME_TEXT := "WELCOME TO SURFER'S PARADISE"
 const WELCOME_HOLD_SEC := 2.4
 const VERSION_PATH := "res://version.txt"
-const BEST_PATH := "user://best_times.json"
+# Best times belong to one layout of the course. Give this file a new name when the course changes.
+const BEST_PATH := "user://best_times_canyon.json"
 const MAP_NAMES := ["Surfer's Paradise"]
 const BOARD_REFRESH_SEC := 0.25
+const SETTINGS_PATH := "user://settings.cfg"
+## What each graphics level turns on. "bounce" is light bouncing between surfaces (SDFGI), the costliest part.
+const QUALITY := [
+	{"name": "Low", "bounce": false, "ao": false, "msaa": Viewport.MSAA_DISABLED, "shadow": 2048, "scale": 0.75},
+	{"name": "Medium", "bounce": false, "ao": true, "msaa": Viewport.MSAA_2X, "shadow": 4096, "scale": 1.0},
+	{"name": "High", "bounce": true, "ao": true, "msaa": Viewport.MSAA_4X, "shadow": 8192, "scale": 1.0},
+]
+const STALL_SPEED := 2.8         # m/s
+const STALL_SEC := 0.8
 
-var route: Array = []        # the current course's route points (the test bot follows these)
 var map_index := 0
 
 var _course_root: Node3D
 var _spawn := Vector3.ZERO
-var _checkpoint_pos := Vector3.ZERO
+var _course: Dictionary = {}
+var _stall_time := 0.0
+var _ramp := -1              # the furthest ramp touched on this run
 var _start_area: Area3D
 var _finish_area: Area3D
-var _water_mat: ShaderMaterial
 var _player: SurfPlayer
 var _hud: SurfHud
 var _scoreboard: SurfScoreboard
@@ -39,11 +48,10 @@ var _victory: AudioStreamPlayer
 var _welcome_voice: AudioStreamPlayer
 var _welcome_banner: Label
 var _welcome_tween: Tween
-var _sky_material: ProceduralSkyMaterial
+var _sky_material: ShaderMaterial
 var _env: Environment
-var _gi_on := true                    # G toggles SDFGI global illumination
+var _quality := 1                     # G cycles the graphics quality: index into QUALITY
 var _sun: DirectionalLight3D
-var _fill: DirectionalLight3D     # unshadowed warm fill that lights the sealed room (see _setup_environment)
 var _run_running := false
 var _run_finished := false
 var _run_time := 0.0
@@ -53,7 +61,9 @@ var _board_refresh_left := 0.0
 
 func _ready() -> void:
 	_setup_input()
+	_load_settings()
 	_setup_environment()
+	_apply_quality()
 	_setup_music()
 	_setup_surf_sound()
 	_setup_victory()
@@ -62,8 +72,7 @@ func _ready() -> void:
 
 	_player = SurfPlayer.new()
 	add_child(_player)
-	_player.glided_off_sideways.connect(_on_glided_off_sideways)
-	_player.fell_too_long.connect(go_to_checkpoint)
+	_player.fell_too_long.connect(_wipe_out)
 	_hud = SurfHud.new()
 	add_child(_hud)
 	_hud.map_selected.connect(_on_map_selected)
@@ -108,9 +117,22 @@ func _process(delta: float) -> void:
 			_board_refresh_left = BOARD_REFRESH_SEC
 			_scoreboard.show_board(course_titles(), map_index, scoreboard_rows())
 
-	# Falling off the course sends you back to your last checkpoint. The timer keeps running.
-	if _player.global_position.y < KILL_HEIGHT:
-		go_to_checkpoint()
+
+
+## Every ramp you touch becomes the place you restart from. Touching the sand ends the attempt.
+func _physics_process(delta: float) -> void:
+	if _player.ramp > _ramp:
+		_ramp = _player.ramp
+		_show_progress()
+	if _run_finished:
+		return                 # after the finish you can walk around the beach
+	var pos := _player.global_position
+	# Stuck against a ramp at a standstill is over too: there is no way to get going again from there.
+	var stalled := _run_running and _ramp >= 0 and not _player.is_held() and _player.velocity.length() < STALL_SPEED
+	_stall_time = _stall_time + delta if stalled else 0.0
+	if pos.y < Island.height_at(pos.x, pos.z) + 0.05 or _stall_time > STALL_SEC:
+		_stall_time = 0.0
+		_wipe_out()
 
 
 ## Builds the course and puts the player on its start. There is one course, Surfer's Paradise.
@@ -123,48 +145,60 @@ func load_map(index: int) -> void:
 	add_child(_course_root)
 
 	index = 0
-	var course: Dictionary = MapSunnyShore.build(_course_root)
-	BeachProps.build(_course_root)
-	BeachSea.build(_course_root)
-	var env: Dictionary = MapSunnyShore.environment()
+	_course = MapSunnyShore.build(_course_root)
 	map_index = index
-	route = course["route"]
-	_spawn = course["spawn"]
-	_start_area = course["start_area"]
-	_finish_area = course["finish_area"]
-	_water_mat = course["water_material"]
-	_apply_environment(env)
+	_spawn = _course["spawn"]
+	_start_area = _course["start_area"]
+	_finish_area = _course["finish_area"]
+	_apply_environment(MapSunnyShore.environment())
 
 	_start_area.body_exited.connect(_on_start_area_body_exited)
 	_finish_area.body_entered.connect(_on_finish_area_body_entered)
-	for cp in course["checkpoints"]:
-		(cp["area"] as Area3D).body_entered.connect(_on_checkpoint_entered.bind(cp["spawn"]))
 
-	_hud.set_map_name(MAP_NAMES[index])
 	_hud.set_best(float(_best.get(MAP_NAMES[index], -1.0)))
 	reset_run()
 
 
-## R: restarts the run from the start platform, clears the timer and forgets the checkpoint.
+func course() -> Dictionary:
+	return _course
+
+
+## R: restarts the run from the start deck and clears the timer.
 func reset_run() -> void:
-	_checkpoint_pos = _spawn
+	_ramp = -1
+	_player.ramp = -1
 	_player.teleport_to(_spawn)
+	_player.rotation.y = 0.0
 	_run_running = false
 	_run_finished = false
 	_run_time = 0.0
-	_hud.show_message("Back to the start")
+	_show_progress()
+	_hud.show_message("Run and jump in. Hold D on orange, A on teal")
 
 
-## Falling off a sideways obstacle restarts the run from the beginning, not the checkpoint.
-func _on_glided_off_sideways() -> void:
-	reset_run()
-	_hud.show_message("Fell off. Back to the start.")
+func _wipe_out() -> void:
+	go_to_checkpoint()
+	if _ramp > 0:
+		_hud.show_message("Wipeout! Hold %s to drop back in" % _ramp_key(_ramp))
 
 
-## Puts the player back on the last checkpoint. The run timer keeps going.
+## Back to the last ramp you touched. The timer keeps going. On the first ramp that means the start deck.
 func go_to_checkpoint() -> void:
-	_player.teleport_to(_checkpoint_pos)
-	_hud.show_message("Back to checkpoint")
+	if _ramp <= 0:
+		reset_run()
+		return
+	var ramp: Dictionary = (_course["ramps"] as Array)[_ramp]
+	_player.ramp = _ramp
+	_player.hold_at(ramp["launch_pos"], ramp["launch_vel"])
+	_hud.show_message("Hold %s to drop back in" % _ramp_key(_ramp))
+
+
+func _ramp_key(index: int) -> String:
+	return "D" if float((_course["ramps"] as Array)[index]["side"]) > 0.0 else "A"
+
+
+func _show_progress() -> void:
+	_hud.set_map_name("%s   %d / %d" % [MAP_NAMES[map_index], _ramp + 1, (_course["ramps"] as Array).size()])
 
 
 func get_player() -> SurfPlayer:
@@ -219,12 +253,6 @@ func _on_finish_area_body_entered(body: Node3D) -> void:
 		_run_finished = true
 		_record_best()
 		_net.report_finish(map_index, _run_time)
-
-
-func _on_checkpoint_entered(body: Node3D, spawn: Vector3) -> void:
-	if body == _player and spawn != _checkpoint_pos:
-		_checkpoint_pos = spawn
-		_hud.show_message("Checkpoint")
 
 
 func _record_best() -> void:
@@ -392,10 +420,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_change_music_volume(-2.0)
 
 	if event.is_action_pressed("toggle_gi"):
-		_gi_on = not _gi_on
-		if _env:
-			_env.sdfgi_enabled = _gi_on
-		_hud.show_message("Global illumination %s" % ("on" if _gi_on else "off"))
+		_quality = (_quality + QUALITY.size() - 1) % QUALITY.size()
+		_apply_quality()
+		_save_settings()
+		_hud.show_message("Graphics: %s" % QUALITY[_quality]["name"])
+
+	if event.is_action_pressed("fullscreen"):
+		var win := get_window()
+		win.mode = Window.MODE_WINDOWED if win.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
 	if event.is_action_pressed("release_mouse") and not _lobby.visible and not _hud.is_menu_open():
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -412,104 +444,101 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---- Environment, music, surf sound and victory sound ----------------------------------------
 
-## Creates the sky, the lights and the post effects once. Each course then tunes them in _apply_environment.
-## Costs are rough guesses for a GTX 1060 at 1080p, not measurements: MSAA 2x about 1 ms, sun shadows
-## (2 cascades) about 1.5 ms, SSIL about 1 ms, volumetric fog about 2 ms, the fill light and ACES almost nothing.
+## Creates the sky, the sun and the post effects once. Each course then tunes them in _apply_environment.
 func _setup_environment() -> void:
-	# 2x MSAA smooths the walls and palm edges. It costs less than TAA, which smears fast surf motion.
-	get_viewport().msaa_3d = Viewport.MSAA_2X
+	var view := get_viewport()
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 
-	_sky_material = ProceduralSkyMaterial.new()
+	_sky_material = ShaderMaterial.new()
+	_sky_material.shader = load("res://shaders/sky.gdshader") as Shader
+	_sky_material.set_shader_parameter("noise", Island.noise_tex())
 	var sky := Sky.new()
 	sky.sky_material = _sky_material
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.glow_enabled = true
-	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	# Screen-space AO: contact shadows under palms and props, and in the room's corners.
-	_env.ssao_enabled = true
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	_env.glow_bloom = 0.0
+	_env.glow_hdr_luminance_cap = 3.0        # a glint on a wet or glossy edge must not flare across the view
+	# contact shadows under plants, props and ramp legs
+	_env.ssao_radius = 1.6
+	_env.ssao_intensity = 2.0
 	_env.ssao_power = 1.5
-	_env.ssao_detail = 0.5
-	# Screen-space indirect light: the sand and wall colours bounce into the tunnel.
-	_env.ssil_enabled = true
-	_env.ssil_radius = 5.0
-	_env.ssil_intensity = 1.0
+	# light bouncing between the cliffs, the sand and the ramps (only on High)
 	_env.sdfgi_use_occlusion = true
-	# Volumetric fog carries the light shafts and the lantern glow. Depth fog is off, and SSR is left off (costly).
-	_env.volumetric_fog_enabled = true
-	_env.volumetric_fog_detail_spread = 2.0
-	_env.volumetric_fog_sky_affect = 0.3
-	_env.fog_enabled = false
+	_env.sdfgi_cascades = 4
+	_env.sdfgi_min_cell_size = 0.4
+	_env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
+	# a light sea haze, so far cliffs sit back
+	_env.fog_enabled = true
+	_env.fog_aerial_perspective = 0.2
+	_env.fog_sky_affect = 0.0
+	_env.fog_sun_scatter = 0.12
 	_env.adjustment_enabled = true
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = _env
 	add_child(world_env)
 
-	# Sun: the golden-hour key light, with soft edges (light_angular_distance) and two shadow cascades.
 	_sun = DirectionalLight3D.new()
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_split_1 = 0.2      # the near cascade, sharp, covers the first 60 m
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	_sun.directional_shadow_blend_splits = true
-	_sun.shadow_blur = 1.5
+	_sun.shadow_normal_bias = 3.0
+	_sun.shadow_bias = 0.12
 	add_child(_sun)
 
-	# Fill: an unshadowed warm light. The roof keeps the sun out of the room, so this lights the tunnel's
-	# floor and walls instead. It draws no sun in the sky and adds nothing to the fog.
-	_fill = DirectionalLight3D.new()
-	_fill.shadow_enabled = false
-	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
-	_fill.light_volumetric_fog_energy = 0.0
-	add_child(_fill)
+
+## Without the bounced light the shade needs a little more sky light, so the levels look alike.
+func _apply_quality() -> void:
+	var q: Dictionary = QUALITY[_quality]
+	var view := get_viewport()
+	view.msaa_3d = q["msaa"]
+	view.scaling_3d_scale = q["scale"]
+	RenderingServer.directional_shadow_atlas_set_size(q["shadow"], true)
+	_env.sdfgi_enabled = q["bounce"]
+	_env.ssao_enabled = q["ao"]
+
+
+func _load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) == OK:
+		_quality = clampi(int(cfg.get_value("graphics", "quality", _quality)), 0, QUALITY.size() - 1)
+
+
+func _save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("graphics", "quality", _quality)
+	cfg.save(SETTINGS_PATH)
 
 
 func _apply_environment(e: Dictionary) -> void:
-	_sky_material.sky_top_color = e["sky_top"]
-	_sky_material.sky_horizon_color = e["sky_horizon"]
-	_sky_material.ground_horizon_color = e["ground_horizon"]
-	_sky_material.ground_bottom_color = e["ground_bottom"]
-
+	_sky_material.set_shader_parameter("zenith", e["sky_zenith"])
+	_sky_material.set_shader_parameter("middle", e["sky_middle"])
+	_sky_material.set_shader_parameter("horizon", e["sky_horizon"])
 	_env.ambient_light_energy = e["ambient"]
-	_env.ssao_radius = e["ssao_radius"]
-	_env.ssao_intensity = e["ssao_intensity"]
-	_env.volumetric_fog_albedo = e["fog_color"]
-	_env.volumetric_fog_density = e["fog_density"]
-	_env.volumetric_fog_length = e["fog_length"]
-	_env.volumetric_fog_anisotropy = e["fog_anisotropy"]
-	_env.volumetric_fog_ambient_inject = e["fog_ambient"]
+	_env.sdfgi_energy = e["sdfgi_energy"]
+	_env.fog_light_color = e["fog_color"]
+	_env.fog_density = e["fog_density"]
 	_env.glow_intensity = e["glow"]
-	_env.glow_bloom = e["glow_bloom"]
 	_env.glow_hdr_threshold = e["glow_threshold"]
 	_env.tonemap_exposure = e["exposure"]
-	_env.tonemap_white = e["tonemap_white"]
+	_env.tonemap_white = e["white"]
 	_env.adjustment_contrast = e["contrast"]
 	_env.adjustment_saturation = e["saturation"]
-	_env.sdfgi_enabled = _gi_on
-	_env.sdfgi_energy = e["sdfgi_energy"]
-	_env.sdfgi_cascades = e["sdfgi_cascades"]
-
-	_sun.shadow_enabled = e["sun_shadows"]
-	_sun.directional_shadow_max_distance = e["shadow_distance"]
 	_sun.rotation_degrees = e["sun_rot"]
 	_sun.light_energy = e["sun_energy"]
 	_sun.light_color = e["sun_color"]
 	_sun.light_angular_distance = e["sun_angular"]
-	_sun.light_volumetric_fog_energy = e["sun_shaft"]
-
-	_fill.rotation_degrees = e["fill_rot"]
-	_fill.light_energy = e["fill_energy"]
-	_fill.light_color = e["fill_color"]
-
-	if _water_mat:
-		_water_mat.set_shader_parameter("deep_color", e["water_deep"])
-		_water_mat.set_shader_parameter("shallow_color", e["water_shallow"])
-		_water_mat.set_shader_parameter("foam_color", e["water_foam"])
+	_sun.directional_shadow_max_distance = e["shadow_distance"]
 
 
 ## Synthwave plays in the lobby, the Hawaii ukulele on the course. M pauses it, [ and ] change the volume.
@@ -662,6 +691,7 @@ func _setup_input() -> void:
 	_bind("music_up", [KEY_BRACKETRIGHT])
 	_bind("music_down", [KEY_BRACKETLEFT])
 	_bind("toggle_gi", [KEY_G])
+	_bind("fullscreen", [KEY_F11])
 
 
 func _bind(action: String, keys: Array) -> void:
