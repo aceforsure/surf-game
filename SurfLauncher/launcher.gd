@@ -8,7 +8,7 @@ const CONFIG_PATH := "user://launcher.cfg"
 const GAME_DIR := "user://game"
 const GAME_EXE := "SurfGame.exe"
 const DOWNLOAD_PATH := "user://download.zip"
-const DEFAULT_MANIFEST := "https://github.com/aceforsure/surf-game/releases/latest/download/latest.json"
+const DEFAULT_MANIFEST := "https://raw.githubusercontent.com/aceforsure/surf-game/main/downloads/latest.json"
 
 var manifest_url := DEFAULT_MANIFEST
 var latest: Dictionary = {}      # the manifest from the last check; empty until one arrives
