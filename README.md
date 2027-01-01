@@ -1,7 +1,8 @@
 # Surfside
 
 A chill surf-racing game with Counter-Strike's surf movement: Valve's published movement steps and the
-values surf servers use. One course, Surfer's Paradise, shared lobby with friends, and an update launcher.
+values surf servers use. One course in two lights, a shared
+lobby with friends, and an update launcher.
 
 Version: see `version.txt`.
 
@@ -16,14 +17,24 @@ The first start builds Godot's import cache, so it can take a few seconds.
 
 ## Playing with friends
 
-One player hosts, and the others join with an invite code.
+One player hosts, and the others join with an invite code. Everyone needs the same version of the game.
 
 - **Host:** open the lobby (it opens at start, or press **L**), enter your name and press **Host a game**.
-  Your invite code is in the lobby from the start, on screen while you host, and in the Esc menu with a **Copy** button.
+  Then send your friends the invite code. It is in the lobby, on screen while you host, and in the Esc menu
+  with a **Copy** button.
 - **Join:** paste the invite code into the box in the lobby and press **Join**.
-- **Over the internet:** install [Tailscale](https://tailscale.com) (free) on both computers and sign in
-  to the same account. The invite code then uses your Tailscale address, which works from anywhere.
-  On the same Wi-Fi or network, no setup is needed.
+- **Over the internet:** when you host, the game asks your router to let friends in (UPnP, UDP port 7777), and
+  closes that door again when you stop. The lobby tells you whether it worked. The code then works both for
+  friends elsewhere and for friends on your own network.
+- **If your router doesn't open the door,** only people on your network can join. You can:
+  - let a friend host, as their router may allow it
+  - turn on UPnP in the router's settings and host again
+  - forward UDP port 7777 to your computer in the router's settings. If the game can't find your internet address,
+    send friends that address (a "what is my IP" site shows it) instead of the code. The Join box accepts both.
+  - install [Tailscale](https://tailscale.com) (free) on both computers and connect them. The code then uses your
+    Tailscale address. This also helps when your internet provider gives you no address of your own.
+- **If a friend gets no answer:** you must still be in the game you host, and Windows must allow Surfside through the
+  firewall. Tick both **Private** and **Public** when it asks.
 - Everyone sees each other's surfer with a name tag. Finish times are announced to the others.
 - **Scoreboard:** hold **Tab** to see every player's best time.
 - **Lead sound:** when someone sets a new fastest time that takes the lead from the previous record holder
@@ -57,8 +68,8 @@ In the air, hold A or D and turn the mouse the same way to steer and gain speed.
 
 ## Course
 
-**Surfer's Paradise** is twenty obstacles through a canyon on an island: painted ramps, breaking waves, giant
-surfboards, bamboo rafts and carved rock. A clean run takes about 45 seconds. Three boost pads (glowing arrows) give
+**Surfer's Paradise** and **Sunset Paradise** are the same course in daylight and at sunset: twenty obstacles through a canyon on an island: painted ramps, breaking waves, giant
+surfboards, bamboo rafts and carved rock. A clean run takes about 50 seconds. Three boost pads (glowing arrows) give
 the speed for the longest jumps. Touching the sand, or coming to a stop on a ramp, ends the run: you start
 over from the deck with a fresh clock.
 
@@ -125,7 +136,8 @@ then **Run anyway**. If Windows blocks the files after unzipping, right-click th
 - `scripts/island.gd` ground, sea, stream, waterfalls and plants, from `art/island/island.res`. `flora.gd` builds the plants
 - `scripts/scenery.gd` decks, bunting, and beach life, from the parts in `beach_props.gd`, `beach_sea.gd` and `prop_kit.gd`
 - `scripts/surfer_model.gd` the surfer
-- `scripts/net.gd`, `remote_player.gd`, `invite_code.gd` multiplayer
+- `scripts/sunset_look.gd` the evening sky, lamps and lanterns of Sunset Paradise
+- `scripts/net.gd`, `remote_player.gd`, `invite_code.gd`, `port_opener.gd` multiplayer
 - `scripts/lobby.gd`, `hud.gd`, `scoreboard.gd` screens
 - `shaders/` ground, ramps, plants, sea, stream, waterfall and sky
 - `tools/` baking the island, packing an update, and `render_art.gd` for the launcher's pictures. `make_water.py` makes the water sounds

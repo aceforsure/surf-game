@@ -2,6 +2,12 @@ extends SceneTree
 ## Two-process network check. Start the host first, then the client:
 ##   godot --headless --path . --script res://tests/net_test.gd -- host
 ##   godot --headless --path . --script res://tests/net_test.gd -- client
+## With a code they go through the lobby, the way players do, on the game's own port:
+##   ... -- host lobby            hosts from the lobby and prints the code
+##   ... -- client <code>         pastes the code and joins
+## Joining that must fail (the host for it can be "idle", which hosts for 25 s and expects nobody):
+##   ... -- idle
+##   ... -- fail <code> <words the message must have> [the version to pretend to have]
 ## The script removes any saved best times first, so every run here is a first run on its course.
 ## Each process prints PASS / FAIL lines and exits with the number of failures.
 ##
@@ -15,6 +21,9 @@ const TIMEOUT_SEC := 40.0
 const JUNGLE := 0   # the only course
 
 var _role := "host"
+var _code := ""
+var _words := ""
+var _pretend := ""
 var _main
 var _net
 var _stage := 0
@@ -29,7 +38,13 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_role = args[0]
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://best_times_serpent.json"))
+	if args.size() > 1:
+		_code = args[1]
+	if args.size() > 2:
+		_words = args[2]
+	if args.size() > 3:
+		_pretend = args[3]
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://best_times_leaps.json"))
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	_main = packed.instantiate()
 	root.add_child(_main)
@@ -47,19 +62,57 @@ func _process(delta: float) -> bool:
 		if _net == null:
 			return false
 		_started = true
-		var err: int
-		if _role == "host":
+		if _pretend != "":
+			_net.version = _pretend
+		var err := OK
+		if _role == "idle" or _code != "":
+			_start_from_lobby()
+		elif _role == "host":
 			err = _net.host(PORT, "Host")
 		else:
 			err = _net.join("127.0.0.1", PORT, "Client")
-		_check("network start", err == OK)
+		_check("network start", err == OK and _net.online)
 		return false
 	if _wait > 0.0:
 		_wait -= delta
 		return false
-	if _role == "host":
-		return _host_step()
-	return _client_step()
+	match _role:
+		"host":
+			return _host_step()
+		"client":
+			return _client_step()
+		"fail":
+			return _fail_step()
+	if _elapsed > 25.0:
+		_check("nobody got in", _net.names.size() == 1 and _net.remotes.is_empty())
+		quit(_failures)
+		return true
+	return false
+
+
+func _start_from_lobby() -> void:
+	var lobby: SurfLobby = _main._lobby
+	lobby._name_edit.text = _role.capitalize()
+	if _role == "host" or _role == "idle":
+		lobby._on_host()
+		_net.opener.changed.connect(func() -> void:
+			print("CODE %s  %s" % [lobby._invite_label.text, _net.opener.explain()])
+			_check("the lobby and the screen show the same code", lobby._invite_label.text == lobby.invite_code() and _main._hud._code == lobby.invite_code()))
+		return
+	_net.join_progress.connect(func(text: String) -> void: print("%5.1f s  %s" % [_elapsed, text]))
+	lobby._code_edit.text = _code
+	lobby._on_join()
+
+
+## Waits for the lobby to say why joining did not work.
+func _fail_step() -> bool:
+	if _net.online:
+		return false
+	var said: String = _main._lobby._status.text
+	print("%5.1f s  %s" % [_elapsed, said])
+	_check("the lobby says why", _main._lobby.visible and _words in said)
+	quit(_failures)
+	return true
 
 
 func _host_step() -> bool:

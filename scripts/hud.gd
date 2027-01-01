@@ -11,7 +11,6 @@ signal lobby_pressed
 signal quit_pressed
 
 const MARGIN := 24.0
-const MAP_NAMES := ["Surfer's Paradise"]
 const KEY_COLOR := Color(1.0, 0.72, 0.30)
 const MAIN_COLOR := Color(1.0, 0.36, 0.26)
 const CONTROLS := [
@@ -36,10 +35,11 @@ const CONTROLS := [
 var _timer_label: Label
 var _code_label: Label
 var _menu_code: Label
+var _menu_who: Label
 var _code_row: HBoxContainer
 var _invite_button: Button
 var _code := ""
-var _cross_label: Label
+var _crosshair: SurfCrosshair
 var _map_label: Label
 var _online_label: Label
 var _best_label: Label
@@ -56,7 +56,8 @@ var _version := ""
 
 func _ready() -> void:
 	_timer_label = _make_label(56, Color(1.0, 0.95, 0.45), "0.000")
-	_cross_label = _make_label(30, Color(1.0, 1.0, 1.0, 0.95), "+")
+	_crosshair = SurfCrosshair.new()
+	add_child(_crosshair)
 	_map_label = _make_label(24, Color(1.0, 0.97, 0.9), "")
 	_map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_pin_top_right(_map_label, MARGIN)
@@ -82,8 +83,7 @@ func _process(_delta: float) -> void:
 	var timer_h := _timer_label.get_combined_minimum_size().y
 	_best_label.position = Vector2(MARGIN + 4.0, MARGIN + timer_h - 6.0)
 
-	var cross_size := _cross_label.get_combined_minimum_size()
-	_cross_label.position = Vector2((vp.x - cross_size.x) * 0.5, (vp.y - cross_size.y) * 0.5)
+	_crosshair.position = (vp - _crosshair.size) * 0.5
 
 	var msg_size := _message.get_combined_minimum_size()
 	_message.position = Vector2((vp.x - msg_size.x) * 0.5, vp.y * 0.28)
@@ -105,6 +105,15 @@ func set_values(time_s: float, finished: bool) -> void:
 	_timer_label.modulate = Color(0.5, 1.0, 0.6) if finished else Color.WHITE
 
 
+## The crosshair answers to the surfing: see SurfCrosshair.
+func set_surf(side: float, lean_deg: float, speed: float) -> void:
+	_crosshair.set_surf(side, lean_deg, speed)
+
+
+func kick_crosshair() -> void:
+	_crosshair.kick()
+
+
 func set_map_name(map_name: String) -> void:
 	_map_label.text = map_name
 
@@ -121,10 +130,13 @@ func set_online(on: bool, count: int) -> void:
 
 
 ## The code friends join with, shown on screen and in the menu while hosting. Empty when not hosting.
-func set_invite_code(code: String) -> void:
+## `who` says in a few words who can join with it.
+func set_invite_code(code: String, who := "") -> void:
 	_code = code
-	_code_label.text = "Invite code  %s" % code if code != "" else ""
+	_code_label.text = ("Invite code  %s\n%s" % [code, who]).strip_edges() if code != "" else ""
 	_menu_code.text = code
+	_menu_who.text = who
+	_menu_who.visible = who != ""
 	_code_row.visible = code != ""
 	_invite_button.visible = code == ""
 
@@ -153,14 +165,14 @@ func set_controls_visible(on: bool) -> void:
 
 
 ## Flashes a short message in the upper middle of the screen. The newest message wins.
-func show_message(text: String) -> void:
+func show_message(text: String, seconds := 0.9) -> void:
 	_message.text = text
 	_message.modulate.a = 1.0
 	_message.visible = true
 	if _message_tween and _message_tween.is_valid():
 		_message_tween.kill()
 	_message_tween = create_tween()
-	_message_tween.tween_interval(0.9)
+	_message_tween.tween_interval(seconds)
 	_message_tween.tween_property(_message, "modulate:a", 0.0, 0.8)
 	_message_tween.tween_callback(func(): _message.visible = false)
 
@@ -212,8 +224,10 @@ func _build_controls() -> void:
 	code_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code_row.add_child(code_col)
 	code_col.add_child(_plain_label("Invite code", 14, KEY_COLOR))
-	_menu_code = _plain_label("", 22, Color.WHITE)
+	_menu_code = _plain_label("", 20, Color.WHITE)
 	code_col.add_child(_menu_code)
+	_menu_who = _plain_label("", 13, Color(0.75, 0.84, 0.92))
+	code_col.add_child(_menu_who)
 	var copy := Button.new()
 	_style_button(copy, "Copy", Color(1.0, 1.0, 1.0, 0.14))
 	copy.custom_minimum_size = Vector2(84.0, 44.0)
@@ -278,9 +292,9 @@ func _build_menu() -> void:
 
 	box.add_child(_plain_label("Choose a course", 30, KEY_COLOR))
 
-	for i in MAP_NAMES.size():
+	for i in MapList.count():
 		var button := Button.new()
-		button.text = "%d   %s" % [i + 1, MAP_NAMES[i]]
+		button.text = "%d   %s" % [i + 1, MapList.name_of(i)]
 		button.custom_minimum_size = Vector2(320, 48)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_on_map_button.bind(i))

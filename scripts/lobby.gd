@@ -5,7 +5,7 @@ extends CanvasLayer
 ## Behind it is a picture from the course, the same one the launcher shows (tools/render_art.gd).
 
 signal host_pressed(player_name: String, port: int)
-signal join_pressed(player_name: String, ip: String, port: int)
+signal join_pressed(player_name: String, targets: Array[Dictionary])
 signal host_resumed
 signal solo_pressed(player_name: String)
 
@@ -24,7 +24,10 @@ var _name_edit: LineEdit
 var _code_edit: LineEdit
 var _invite_box: VBoxContainer
 var _invite_label: Label
+var _reach: Label                               # who can join with the code
 var _status: Label
+var _hint: Label
+var opener: PortOpener                          # set by main; knows the router's answer
 var _host_button: Button
 var _hosting := false
 var selected_map := 0                          # index into MapList.MAPS; main reads this when a game starts
@@ -95,8 +98,8 @@ func _ready() -> void:
 	join_row.add_theme_constant_override("separation", 8)
 	box.add_child(join_row)
 	_code_edit = LineEdit.new()
-	_code_edit.placeholder_text = "Invite code, e.g. ABCD-EFGH-IJKL"
-	_code_edit.max_length = 16
+	_code_edit.placeholder_text = "Paste an invite code"
+	_code_edit.max_length = 32
 	_code_edit.custom_minimum_size = Vector2(0, 38)
 	_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code_edit.text_submitted.connect(func(_text: String) -> void: _on_join())
@@ -113,7 +116,7 @@ func _ready() -> void:
 	var code_row := HBoxContainer.new()
 	code_row.add_theme_constant_override("separation", 10)
 	_invite_box.add_child(code_row)
-	_invite_label = _label(invite_code(), 26, TEXT)
+	_invite_label = _label("", 23, TEXT)
 	_invite_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_invite_label.add_theme_constant_override("outline_size", 0)
 	code_row.add_child(_invite_label)
@@ -121,7 +124,10 @@ func _ready() -> void:
 	copy_button.custom_minimum_size = Vector2(90, 38)
 	copy_button.pressed.connect(_on_copy)
 	code_row.add_child(copy_button)
-	_invite_box.add_child(_label("Press Host a game, then your friends can join with this code.", 12, MUTED))
+	_reach = _label("", 13, MUTED)
+	_reach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_reach.custom_minimum_size = Vector2(360, 0)
+	_invite_box.add_child(_reach)
 
 	var solo := _button("Play solo", QUIET, TEXT)
 	solo.pressed.connect(_on_solo)
@@ -132,10 +138,14 @@ func _ready() -> void:
 	_status.custom_minimum_size = Vector2(360, 0)
 	box.add_child(_status)
 
-	var hint := _label("Press L to open the lobby again. Hold Tab for the scoreboard.", 12, MUTED)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(hint)
+	_hint = _label("Press L to open the lobby again. Hold Tab for the scoreboard.", 12, MUTED)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_hint)
 
+	if opener:
+		opener.changed.connect(_refresh_invite)
+	_refresh_invite()
+	set_status("")
 	visible = false
 
 
@@ -149,6 +159,9 @@ func hide_lobby() -> void:
 
 func set_status(text: String) -> void:
 	_status.text = text
+	# A message takes the place of the hint, so the panel doesn't grow past a small window.
+	_status.visible = text != ""
+	_hint.visible = text == ""
 
 
 ## Full-screen beach: the painted scene when the art is present, otherwise a sky colour.
@@ -181,14 +194,23 @@ func _add_scene_backdrop() -> void:
 	add_child(shade)
 
 
-## This computer's invite code. It is the same before and after you host, so you can send it early.
+## This computer's invite code. It can still change when the router answers, just after pressing Host a game.
 func invite_code() -> String:
-	return InviteCode.encode(InviteCode.best_address(), DEFAULT_PORT)
+	if opener:
+		return opener.invite_code(DEFAULT_PORT)
+	return InviteCode.encode(InviteCode.home_address(), DEFAULT_PORT)
+
+
+## Shows the code and who can join with it. Runs again each time the router has answered.
+func _refresh_invite() -> void:
+	_invite_label.text = invite_code()
+	_reach.text = opener.explain() if opener else ""
 
 
 func set_hosting(on: bool) -> void:
 	_hosting = on
 	_host_button.text = "Hosting" if on else "Host a game"
+	_refresh_invite()
 
 
 func _on_host() -> void:
@@ -199,7 +221,6 @@ func _on_host() -> void:
 	if invite_code().is_empty():
 		set_status("Could not make an invite code for this computer.")
 		return
-	_invite_label.text = invite_code()
 	host_pressed.emit(_name_edit.text, DEFAULT_PORT)
 
 
@@ -208,7 +229,7 @@ func _on_join() -> void:
 	if info.is_empty():
 		set_status("That invite code does not look right. Check it and try again.")
 		return
-	join_pressed.emit(_name_edit.text, info["ip"], info["port"])
+	join_pressed.emit(_name_edit.text, InviteCode.targets(info, InviteCode.home_addresses()))
 
 
 func _on_solo() -> void:

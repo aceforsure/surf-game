@@ -25,7 +25,7 @@ const SET_DOWN := 1.3            # m each ramp sits below the planned flight, so
 const ENTRY_GAP := 0.25          # m between the start deck and the first ramp
 const ENTRY_GROW := 7.0          # m over which the first ramp rises from deck level to its full height
 const FIRST_GAP := 3.0           # m from the start deck to the first planned landing
-const LANDING_KEPT := 0.958       # share of the speed a landing leaves you with, on top of what the angle costs
+const LANDING_KEPT := 0.911       # share of the speed a landing leaves you with, on top of what the angle costs
 const SIDE_ROOM := 0.9           # m the next ramp is moved aside when it stands on the other side
 const PLAN_PACE := 0.90          # jumps are laid out for a rider this much slower than a clean one. Slower still, and you fall short
 const SCRUB := 0.0003            # share of the speed lost per metre of ramp, to wobbling and steering
@@ -52,32 +52,32 @@ const LEFT := -1.0
 ## ends, "rock" a slab of sandstone, "wave" a breaking wave whose face curls up over you.
 const RAMPS := [
 	# drop in, and swing out to the far left
-	{"side": RIGHT, "kind": "frame", "len": 44.0, "in": 31.0, "out": -16.1, "curve": 8.0, "face": 9.0, "gap": 8.0},
-	{"side": LEFT, "kind": "bamboo", "len": 32.0, "in": 18.7, "out": -11.7, "curve": 24.0, "face": 9.0, "gap": 9.0},
-	{"side": RIGHT, "kind": "wave", "len": 46.0, "in": 24.6, "out": -19.0, "curve": 58.0, "face": 9.5, "gap": 9.5},
-	{"side": RIGHT, "kind": "frame", "len": 36.0, "in": 20.2, "out": -16.1, "curve": 36.0, "face": 8.5, "gap": 10.5},
+	{"side": RIGHT, "kind": "frame", "len": 44.0, "in": 33.0, "out": -14.0, "curve": 8.0, "face": 9.0, "gap": 14.0},
+	{"side": LEFT, "kind": "bamboo", "len": 32.0, "in": 31.1, "out": -27.0, "curve": 24.0, "face": 9.0, "gap": 15.5},
+	{"side": RIGHT, "kind": "wave", "len": 46.0, "in": 29.4, "out": -24.3, "curve": 58.0, "face": 9.5, "gap": 16.0},
+	{"side": RIGHT, "kind": "frame", "len": 36.0, "in": 32.8, "out": -27.0, "curve": 36.0, "face": 8.5, "gap": 17.0},
 	# the first boosted jump, heading due left
-	{"side": LEFT, "kind": "board", "len": 34.0, "in": 27.2, "out": -19.0, "curve": 10.0, "face": 9.0, "gap": 17.0, "boost": true},
-	{"side": RIGHT, "kind": "rock", "len": 36.0, "in": 20.8, "out": -19.0, "curve": 12.0, "face": 8.5, "gap": 15.0},
+	{"side": LEFT, "kind": "board", "len": 34.0, "in": 31.7, "out": -27.0, "curve": 10.0, "face": 9.0, "gap": 28.0, "boost": true},
+	{"side": RIGHT, "kind": "rock", "len": 36.0, "in": 33.4, "out": -27.0, "curve": 12.0, "face": 8.5, "gap": 24.0},
 	# a long right-hander, all the way across to the far right
-	{"side": LEFT, "kind": "wave", "len": 52.0, "in": 19.2, "out": -19.0, "curve": 72.0, "face": 9.5, "gap": 10.0},
-	{"side": LEFT, "kind": "bamboo", "len": 38.0, "in": 13.0, "out": -12.0, "curve": 46.0, "face": 8.5, "gap": 10.0},
-	{"side": LEFT, "kind": "frame", "len": 52.0, "in": 23.7, "out": -19.0, "curve": 40.0, "face": 8.0, "gap": 11.0, "hump": 8.0},
-	{"side": RIGHT, "kind": "board", "len": 32.0, "in": 19.6, "out": -18.5, "curve": 8.0, "face": 9.0, "gap": 11.5},
+	{"side": LEFT, "kind": "wave", "len": 52.0, "in": 19.9, "out": -25.0, "curve": 72.0, "face": 9.5, "gap": 17.0},
+	{"side": LEFT, "kind": "bamboo", "len": 38.0, "in": 29.1, "out": -23.7, "curve": 46.0, "face": 8.5, "gap": 17.0},
+	{"side": LEFT, "kind": "frame", "len": 52.0, "in": 30.2, "out": -27.0, "curve": 40.0, "face": 8.0, "gap": 18.0, "hump": 8.0},
+	{"side": RIGHT, "kind": "board", "len": 32.0, "in": 30.6, "out": -27.0, "curve": 8.0, "face": 9.0, "gap": 18.5},
 	# the second boosted jump
-	{"side": LEFT, "kind": "rock", "len": 34.0, "in": 27.4, "out": -19.0, "curve": 10.0, "face": 8.0, "gap": 18.5, "boost": true},
-	{"side": RIGHT, "kind": "frame", "len": 38.0, "in": 21.7, "out": -19.0, "curve": 10.0, "face": 8.5, "gap": 16.0, "bite": 0.36},
+	{"side": LEFT, "kind": "rock", "len": 34.0, "in": 34.6, "out": -27.0, "curve": 10.0, "face": 8.0, "gap": 30.0, "boost": true},
+	{"side": RIGHT, "kind": "frame", "len": 38.0, "in": 28.9, "out": -27.0, "curve": 10.0, "face": 8.5, "gap": 25.0, "bite": 0.36},
 	# and a long left-hander, all the way back
-	{"side": RIGHT, "kind": "wave", "len": 52.0, "in": 17.9, "out": -19.0, "curve": 64.0, "face": 9.5, "gap": 10.0},
-	{"side": RIGHT, "kind": "bamboo", "len": 38.0, "in": 13.0, "out": -11.9, "curve": 48.0, "face": 8.0, "gap": 10.5},
-	{"side": RIGHT, "kind": "rock", "len": 36.0, "in": 24.0, "out": -19.0, "curve": 34.0, "face": 7.5, "gap": 12.0},
-	{"side": LEFT, "kind": "board", "len": 32.0, "in": 23.1, "out": -19.0, "curve": 10.0, "face": 8.5, "gap": 12.0},
+	{"side": RIGHT, "kind": "wave", "len": 52.0, "in": 23.6, "out": -27.0, "curve": 64.0, "face": 9.5, "gap": 17.0},
+	{"side": RIGHT, "kind": "bamboo", "len": 38.0, "in": 24.2, "out": -18.6, "curve": 48.0, "face": 8.0, "gap": 17.5},
+	{"side": RIGHT, "kind": "rock", "len": 36.0, "in": 31.9, "out": -27.0, "curve": 34.0, "face": 7.5, "gap": 19.0},
+	{"side": LEFT, "kind": "board", "len": 32.0, "in": 29.0, "out": -27.0, "curve": 10.0, "face": 8.5, "gap": 19.5},
 	# the biggest jump
-	{"side": RIGHT, "kind": "bamboo", "len": 34.0, "in": 25.1, "out": -19.0, "curve": 8.0, "face": 8.0, "gap": 19.5, "boost": true},
-	{"side": LEFT, "kind": "wave", "len": 54.0, "in": 23.9, "out": -19.0, "curve": 74.0, "face": 10.0, "gap": 16.0},
-	{"side": LEFT, "kind": "frame", "len": 50.0, "in": 14.9, "out": -19.0, "curve": 40.0, "face": 7.5, "gap": 11.5, "hump": 8.0},
+	{"side": RIGHT, "kind": "bamboo", "len": 34.0, "in": 35.4, "out": -27.0, "curve": 8.0, "face": 8.0, "gap": 32.0, "boost": true},
+	{"side": LEFT, "kind": "wave", "len": 54.0, "in": 29.8, "out": -27.0, "curve": 74.0, "face": 10.0, "gap": 26.0},
+	{"side": LEFT, "kind": "frame", "len": 50.0, "in": 20.8, "out": -27.0, "curve": 40.0, "face": 7.5, "gap": 19.0, "hump": 8.0},
 	# the last wave throws you onto the beach
-	{"side": RIGHT, "kind": "wave", "len": 46.0, "in": 14.8, "out": -15.8, "curve": 24.0, "face": 9.5, "gap": 12.5},
+	{"side": RIGHT, "kind": "wave", "len": 46.0, "in": 27.4, "out": -25.1, "curve": 24.0, "face": 9.5, "gap": 20.0},
 ]
 const CAVE_RAMP := 10            # index of the ramp the cave begins at
 const ARCHES := [2, 7, 14, 17]   # indices of the ramps with a rock arch over the jump after them

@@ -5,7 +5,8 @@ extends RefCounted
 ## A thumbnail that isn't in res:// yet shows a plain sky-coloured card instead.
 
 const MAPS := [
-	{"name": "Surfer's Paradise", "thumb": "res://art/maps/surfers_paradise.png"},
+	{"name": "Surfer's Paradise", "thumb": "res://art/maps/surfers_paradise.png", "sunset": false},
+	{"name": "Sunset Paradise", "thumb": "res://art/maps/sunset_paradise.png", "sunset": true},
 ]
 
 
@@ -19,3 +20,12 @@ static func name_of(index: int) -> String:
 
 static func thumb_path(index: int) -> String:
 	return str(MAPS[index]["thumb"])
+
+
+static func names() -> Array:
+	return MAPS.map(func(map: Dictionary) -> String: return str(map["name"]))
+
+
+## The same course in evening light.
+static func is_sunset(index: int) -> bool:
+	return bool(MAPS[index]["sunset"])

@@ -7,6 +7,10 @@ const SEED := 4242
 const FLAG_COLORS := [Color(1.0, 0.16, 0.22), Color(1.0, 0.80, 0.10), Color(0.05, 0.74, 0.72), Color(1.0, 0.42, 0.66), Color(1.0, 0.98, 0.94), Color(0.16, 0.46, 1.0)]
 const BOARD_COLORS := [Color(1.0, 0.3, 0.12), Color(1.0, 0.82, 0.1), Color(0.0, 0.74, 0.74), Color(1.0, 0.4, 0.66)]
 
+# what the evening lights hang on: each string of flags as [start, end, sag], and the top of each torch
+static var strings: Array = []
+static var torches: Array = []
+
 
 static func build(root: Node3D, course: Dictionary) -> Dictionary:
 	var home := Node3D.new()
@@ -14,6 +18,8 @@ static func build(root: Node3D, course: Dictionary) -> Dictionary:
 	root.add_child(home)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
+	strings = []
+	torches = []
 	_start(root, home, float(course["start_top"]))
 	var finish := _finish(root, home, course)
 	_bunting_runs(home, course["ramps"])
@@ -117,6 +123,7 @@ static func _gate(home: Node3D, xform: Transform3D, half: float, height: float, 
 
 
 static func _torch(home: Node3D, at: Vector3) -> void:
+	torches.append(at + Vector3.UP * 2.07)
 	PropKit.part(home, "Torch", PropKit.cylinder(0.07, 0.09, 1.9), Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.95), Materials.wood(Color(0.66, 0.42, 0.24)))
 	PropKit.part(home, "TorchCup", PropKit.cylinder(0.17, 0.09, 0.28), Transform3D(Basis.IDENTITY, at + Vector3.UP * 1.95), PropKit.mat(Color(0.42, 0.26, 0.14), 0.7))
 	var flame := StandardMaterial3D.new()
@@ -151,6 +158,7 @@ static func _bunting_runs(home: Node3D, ramps: Array) -> void:
 
 
 static func _bunting(home: Node3D, a: Vector3, b: Vector3, sag: float) -> void:
+	strings.append([a, b, sag])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := maxi(int(a.distance_to(b) / 0.72), 6)

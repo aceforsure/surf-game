@@ -1,13 +1,26 @@
 {
-  "version": "0.11.0",
-  "url": "https://raw.githubusercontent.com/aceforsure/surf-game/main/downloads/Surfside-0.11.0.zip",
-  "sha256": "1b7a76c4e95e044f1710b59c5ddbb73f3f8877d80a33df2e10665090fbd4c376",
+  "version": "0.12.0",
+  "url": "https://raw.githubusercontent.com/aceforsure/surf-game/main/downloads/Surfside-0.12.0.zip",
+  "sha256": "74727adbc67a0675bf743573f08bc4f64c4522b2c0ecbe950a61c9623f99c8cc",
   "notes": "",
   "launcher": {
-    "version": "1.0.2",
+    "version": "1.0.3",
     "url": "https://github.com/aceforsure/surf-game/raw/main/downloads/SurfsideLauncher-Windows.zip"
   },
   "news": [
+    {
+      "version": "0.12.0",
+      "title": "Leap into the sunset",
+      "body": "Much bigger jumps, a second map at sunset, and invite codes made for friends who aren't on your network.",
+      "points": [
+        "The gaps between ramps are about 65 percent longer. Carry your speed or you won't make it.",
+        "New map: Sunset Paradise. The same course in evening light. Pick it in the lobby; it keeps its own best times.",
+        "Invite codes now carry your internet address too, and the game asks your router to let friends in. The lobby tells you whether it worked.",
+        "If a friend can't join, the lobby now says why, including when you have different versions.",
+        "A new crosshair: a small sun. Its rays take the colour of the ramp you are on and burst outward on a boost.",
+        "Best times start fresh, because the course has changed."
+      ]
+    },
     {
       "version": "0.11.0",
       "title": "Far left, far right",

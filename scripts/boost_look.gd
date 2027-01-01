@@ -44,7 +44,7 @@ static func _hoops(home: Node3D, ramp: Dictionary) -> void:
 	var pos: Vector3 = ramp["exit_pos"]
 	var vel: Vector3 = ramp["exit_vel"]
 	for i in 3:
-		var t := 0.18 + 0.24 * i
+		var t := 0.22 + 0.34 * i
 		var along := (vel + Vector3.DOWN * SurfCourse.GRAVITY * t).normalized()
 		var mat := StandardMaterial3D.new()
 		var color := Color(1.0, 0.78, 0.15).lerp(Color(1.0, 0.25, 0.5), i / 2.0)

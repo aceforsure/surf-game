@@ -336,6 +336,16 @@ func is_surfing() -> bool:
 	return _surfing
 
 
+## Which side the ramp under you is on: 1 right (orange), -1 left (teal), 0 in the air or on a floor.
+func ramp_side() -> float:
+	return -_lean_to if _surfing else 0.0
+
+
+## The camera's tilt in degrees.
+func view_lean() -> float:
+	return _lean
+
+
 ## Horizontal speed in Source units per second (what a KZ speedometer shows).
 func get_speed_units() -> float:
 	return Vector2(velocity.x, velocity.z).length() / UNIT

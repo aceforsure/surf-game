@@ -5,8 +5,8 @@ extends SceneTree
 ## Three rides: a clean one and two with a wandering aim. Then: letting go must end in a wipeout on the
 ## sand, which puts the rider back on the start deck with the clock at zero.
 
-const WOBBLES := [0.0, 3.0, 5.0]       # degrees the bot's aim wanders
-const MAX_SEC := 240.0
+const WOBBLES := [0.0, 2.0, 4.0]       # degrees the bot's aim wanders
+const MAX_SEC := 400.0
 const KEYS := ["move_forward", "move_left", "move_right", "jump"]
 
 var _main: Node

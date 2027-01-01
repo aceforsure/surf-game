@@ -18,8 +18,7 @@ const WELCOME_TEXT := "WELCOME TO SURFER'S PARADISE"
 const WELCOME_HOLD_SEC := 2.4
 const VERSION_PATH := "res://version.txt"
 # Best times belong to one layout of the course. Give this file a new name when the course changes.
-const BEST_PATH := "user://best_times_serpent.json"
-const MAP_NAMES := ["Surfer's Paradise"]
+const BEST_PATH := "user://best_times_leaps.json"
 const BOARD_REFRESH_SEC := 0.25
 const EARLY_QUIT_MSEC := 60000
 const SETTINGS_PATH := "user://settings.cfg"
@@ -106,11 +105,14 @@ func _ready() -> void:
 	_net.joined.connect(_on_joined)
 	_net.connection_lost.connect(_on_connection_lost)
 	_net.lead_taken.connect(_on_lead_taken)
+	_net.opener.changed.connect(_on_router_answer)
 
 	_lobby = SurfLobby.new()
+	_lobby.opener = _net.opener
+	_net.join_progress.connect(_lobby.set_status)
 	add_child(_lobby)
 	_lobby.host_pressed.connect(_on_host_pressed)
-	_lobby.host_resumed.connect(_set_mouse_for_ui)
+	_lobby.host_resumed.connect(_on_host_resumed)
 	_lobby.join_pressed.connect(_on_join_pressed)
 	_lobby.solo_pressed.connect(_on_solo_pressed)
 	_lobby.show_lobby()
@@ -124,6 +126,7 @@ func _process(delta: float) -> void:
 	if _run_running:
 		_run_time += delta
 	_hud.set_values(_run_time, _run_finished)
+	_hud.set_surf(_player.ramp_side(), _player.view_lean(), _player.get_speed_units())
 	_hud.set_online(_net.online, _net.names.size())
 	_hud.set_controls_visible(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _lobby.visible)
 	_update_surf_sound(delta)
@@ -152,7 +155,7 @@ func _physics_process(delta: float) -> void:
 		_wipe_out()
 
 
-## Builds the course and puts the player on its start. There is one course, Surfer's Paradise.
+## Builds the course and puts the player on its start. Both maps share one layout; they differ in light.
 func load_map(index: int) -> void:
 	if _course_root:
 		remove_child(_course_root)
@@ -161,20 +164,21 @@ func load_map(index: int) -> void:
 	_course_root.name = "Course"
 	add_child(_course_root)
 
-	index = 0
-	_course = MapSunnyShore.build(_course_root)
+	index = clampi(index, 0, MapList.count() - 1)
+	var sunset := MapList.is_sunset(index)
+	_course = MapSunnyShore.build(_course_root, sunset)
 	for pad: Area3D in _course["boosts"]:
 		pad.body_entered.connect(_on_boost)
 	map_index = index
 	_spawn = _course["spawn"]
 	_start_area = _course["start_area"]
 	_finish_area = _course["finish_area"]
-	_apply_environment(MapSunnyShore.environment())
+	_apply_environment(MapSunnyShore.environment(sunset))
 
 	_start_area.body_exited.connect(_on_start_area_body_exited)
 	_finish_area.body_entered.connect(_on_finish_area_body_entered)
 
-	_hud.set_best(float(_best.get(MAP_NAMES[index], -1.0)))
+	_hud.set_best(float(_best.get(MapList.name_of(index), -1.0)))
 	reset_run()
 
 
@@ -201,7 +205,7 @@ func _wipe_out() -> void:
 
 
 func _show_progress() -> void:
-	_hud.set_map_name("%s   %d / %d" % [MAP_NAMES[map_index], _ramp + 1, (_course["ramps"] as Array).size()])
+	_hud.set_map_name("%s   %d / %d" % [MapList.name_of(map_index), _ramp + 1, (_course["ramps"] as Array).size()])
 
 
 func get_player() -> SurfPlayer:
@@ -213,23 +217,23 @@ func show_message(text: String) -> void:
 
 
 func course_count() -> int:
-	return MAP_NAMES.size()
+	return MapList.count()
 
 
 func course_name(index: int) -> String:
-	return MAP_NAMES[index]
+	return MapList.name_of(index)
 
 
 func course_titles() -> Array:
-	return MAP_NAMES.duplicate()
+	return MapList.names()
 
 
 ## This player's saved best times, keyed by course index (what the server and scoreboard use).
 func local_bests() -> Dictionary:
 	var out := {}
-	for i in MAP_NAMES.size():
-		if _best.has(MAP_NAMES[i]):
-			out[i] = float(_best[MAP_NAMES[i]])
+	for i in MapList.count():
+		if _best.has(MapList.name_of(i)):
+			out[i] = float(_best[MapList.name_of(i)])
 	return out
 
 
@@ -259,7 +263,7 @@ func _on_finish_area_body_entered(body: Node3D) -> void:
 
 
 func _record_best() -> void:
-	var course_title: String = MAP_NAMES[map_index]
+	var course_title: String = MapList.name_of(map_index)
 	var previous := float(_best.get(course_title, -1.0))
 	if previous < 0.0 or _run_time < previous:
 		_best[course_title] = _run_time
@@ -277,7 +281,7 @@ func _record_best() -> void:
 ## The server found that someone took the fastest time on a course. Everyone hears the fanfare.
 func _on_lead_taken(course: int, id: int, seconds: float) -> void:
 	_play_victory()
-	var course_title: String = MAP_NAMES[course]
+	var course_title: String = MapList.name_of(course)
 	if id == _net.my_id():
 		_hud.show_message("You take the lead on %s: %.2f s" % [course_title, seconds])
 	else:
@@ -324,14 +328,32 @@ func _on_host_pressed(player_name: String, port: int) -> void:
 	_hud.show_message("Your invite code is at the top right")
 
 
+## The host went to the lobby and back. A newly picked map opens for everyone.
+func _on_host_resumed() -> void:
+	if _lobby.selected_map != map_index:
+		_net.request_course(_lobby.selected_map)
+	_set_mouse_for_ui()
+
+
 func _start_hosting(player_name: String, port: int) -> bool:
 	var err := _net.host(port, player_name)
 	if err != OK:
 		print("Surfside: could not host (error %d)" % err)
 		return false
 	_lobby.set_hosting(true)
-	_hud.set_invite_code(_lobby.invite_code())
+	_lobby.set_status("")
+	_on_router_answer()
 	return true
+
+
+## The router answered, so the code can be new, and the host hears who can join with it.
+func _on_router_answer() -> void:
+	if not _net.is_hosting():
+		return
+	var who := _net.opener.explain_short()
+	_hud.set_invite_code(_lobby.invite_code(), who)
+	if who != "":
+		_hud.show_message(who, 3.0)
 
 
 ## Esc menu: opens a solo run to friends without leaving it.
@@ -346,10 +368,12 @@ func _notification(what: int) -> void:
 
 
 ## Godot can wait for ever on exit while it is still preparing graphics, in the first moments after the
-## start. Everything worth keeping is already saved by then, so simply end the program.
+## start. Everything worth keeping is already saved by then, so simply end the program. The same goes for a
+## router that is still being waited for. finish() first closes the port that hosting opened.
 func _quit() -> void:
 	_net.leave()
-	if Time.get_ticks_msec() < EARLY_QUIT_MSEC:
+	var router_done := _net.opener.finish()
+	if not router_done or Time.get_ticks_msec() < EARLY_QUIT_MSEC:
 		OS.kill(OS.get_process_id())
 	else:
 		get_tree().quit()
@@ -370,13 +394,13 @@ func _leave_to_lobby() -> void:
 	_set_mouse_for_ui()
 
 
-func _on_join_pressed(player_name: String, ip: String, port: int) -> void:
-	var err := _net.join(ip, port, player_name)
+func _on_join_pressed(player_name: String, targets: Array[Dictionary]) -> void:
+	var err := _net.join_any(targets, player_name)
+	_lobby.set_hosting(false)        # joining ends a game of our own
+	_hud.set_invite_code("")
 	if err != OK:
 		print("Surfside: could not start a connection (error %d)" % err)
 		_lobby.set_status("Could not start a connection. Check the invite code and try again.")
-		return
-	_lobby.set_status("Connecting to your friend...")
 
 
 func _on_solo_pressed(player_name: String) -> void:
@@ -569,14 +593,20 @@ func _save_settings() -> void:
 	cfg.save(SETTINGS_PATH)
 
 
+## Sets the light of a map. What only the sunset map changes may be left out.
 func _apply_environment(e: Dictionary) -> void:
+	_sky_material.shader = load(e.get("sky_shader", "res://shaders/sky.gdshader")) as Shader
 	_sky_material.set_shader_parameter("zenith", e["sky_zenith"])
 	_sky_material.set_shader_parameter("middle", e["sky_middle"])
 	_sky_material.set_shader_parameter("horizon", e["sky_horizon"])
 	_env.ambient_light_energy = e["ambient"]
+	_env.ambient_light_color = e.get("ambient_color", Color.BLACK)
+	_env.ambient_light_sky_contribution = e.get("ambient_sky", 1.0)
 	_env.sdfgi_energy = e["sdfgi_energy"]
 	_env.fog_light_color = e["fog_color"]
 	_env.fog_density = e["fog_density"]
+	_env.fog_aerial_perspective = e.get("fog_aerial", 0.2)
+	_env.fog_sun_scatter = e.get("fog_sun_scatter", 0.12)
 	_env.glow_intensity = e["glow"]
 	_env.glow_hdr_threshold = e["glow_threshold"]
 	_env.tonemap_exposure = e["exposure"]
@@ -586,6 +616,7 @@ func _apply_environment(e: Dictionary) -> void:
 	_sun.rotation_degrees = e["sun_rot"]
 	_sun.light_energy = e["sun_energy"]
 	_sun.light_color = e["sun_color"]
+	_sun.light_specular = e.get("sun_specular", 1.0)
 	_sun.light_angular_distance = e["sun_angular"]
 	_sun.directional_shadow_max_distance = e["shadow_distance"]
 
@@ -748,6 +779,7 @@ func _on_boost(body: Node3D) -> void:
 	if body == _player:
 		_player.boost(SurfCourse.BOOST)
 		_boost_sound.play()
+		_hud.kick_crosshair()
 
 
 func _setup_input() -> void:

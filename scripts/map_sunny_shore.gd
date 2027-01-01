@@ -8,8 +8,9 @@ extends RefCounted
 ## SurfCourse.RAMPS, bake it again (see README).
 
 
-## Builds the map under root. Returns the course data main.gd needs to run it.
-static func build(root: Node3D) -> Dictionary:
+## Builds the map under root. Returns the course data main.gd needs to run it. With sunset, the same map in
+## the last light of the day: SunsetLook only adds lamps and colours, nothing solid.
+static func build(root: Node3D, sunset: bool = false) -> Dictionary:
 	var course := SurfCourse.layout()
 	var top := float(course["start_top"])
 	Island.build(root, course["finish"])
@@ -31,10 +32,14 @@ static func build(root: Node3D) -> Dictionary:
 	course["spawn"] = Vector3((SurfCourse.START_GATE.x + SurfCourse.START_GATE.y) * 0.5, top + 0.02, 4.0)
 	course["start_area"] = MapKit.trigger(root, Vector3(10.0, 6.5, SurfCourse.START_TOP_DECK * 2.0), Vector3(0.0, top + 3.25, 0.0))
 	course["finish_area"] = finish["area"]
+	if sunset:
+		SunsetLook.build(root, course)
 	return course
 
 
-static func environment() -> Dictionary:
+static func environment(sunset: bool = false) -> Dictionary:
+	if sunset:
+		return SunsetLook.environment()
 	return {
 		# A clear tropical afternoon. The sun stands behind the rider's right shoulder, so the cliffs and
 		# ramps ahead are lit, and the canyon wall still throws a shadow across the sand.
