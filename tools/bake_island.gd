@@ -3,7 +3,6 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/bake_island.gd -- /tmp/island
 
 const TILE := 64
-const PLANT_KINDS := ["palms_canyon", "palms_rim", "palms_beach", "bushes", "grass", "flowers", "rocks"]
 
 var _w := 0
 var _h := 0
@@ -26,7 +25,7 @@ func _initialize() -> void:
 	var data := IslandData.new()
 	data.origin = Vector2(_x0, _z0)
 	data.heights = Image.create_from_data(_w, _h, false, Image.FORMAT_RF, raw)
-	data.course_key = str(hash(str(SurfCourse.layout()["ramps"])))
+	data.course_key = str(hash(str(SurfCourse.layout(_table())["ramps"])))
 
 	var path: Array = meta["path"]
 	var tris := 0
@@ -43,11 +42,11 @@ func _initialize() -> void:
 				tris += (mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	print("tiles %d, triangles %d" % [data.ground.size(), tris])
 
-	data.stream = _stream(meta["stream"])
+	data.stream = _water(meta)
 	for f in meta["falls"]:
 		data.falls.append(_fall(f))
 
-	for kind in PLANT_KINDS:
+	for kind in _plant_kinds():
 		var flat := PackedFloat32Array()
 		for p in meta[kind]:
 			for v in p:
@@ -55,7 +54,36 @@ func _initialize() -> void:
 		data.plants[kind] = flat
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	data.meshes = {
+	data.meshes = _plant_meshes(rng)
+	for k in data.meshes:
+		for m in data.meshes[k]:
+			print("  %s: %d triangles" % [k, (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3])
+	DirAccess.make_dir_recursive_absolute("res://art/island")
+	var err := ResourceSaver.save(data, _target(), ResourceSaver.FLAG_COMPRESS)
+	print("saved: %d" % err)
+	quit(err)
+
+
+# ---- what differs from map to map (bake_jungle.gd changes these) ----------------------------------
+
+func _target() -> String:
+	return "res://art/island/island.res"
+
+
+func _table() -> Array:
+	return SurfCourse.RAMPS
+
+
+func _plant_kinds() -> Array:
+	return ["palms_canyon", "palms_rim", "palms_beach", "bushes", "grass", "flowers", "rocks"]
+
+
+func _water(meta: Dictionary) -> ArrayMesh:
+	return _stream(meta["stream"])
+
+
+func _plant_meshes(rng: RandomNumberGenerator) -> Dictionary:
+	return {
 		"palm": [Flora.palm(8.5, 1, true), Flora.palm(10.0, 2, true), Flora.palm(11.5, 3, true), Flora.palm(7.0, 4, true), Flora.palm(9.2, 5, true)],
 		"palm_far": [Flora.palm(8.5, 1, false), Flora.palm(10.0, 2, false), Flora.palm(11.5, 3, false), Flora.palm(7.0, 4, false), Flora.palm(9.2, 5, false)],
 		"bush": [Flora.fern(rng), Flora.broadleaf(rng), Flora.shrub(rng), Flora.broadleaf(rng), Flora.fern(rng)],
@@ -63,13 +91,6 @@ func _initialize() -> void:
 		"grass": [Flora.grass(rng), Flora.grass(rng), Flora.grass(rng)],
 		"rock": [Flora.rock(rng), Flora.rock(rng), Flora.rock(rng), Flora.rock(rng)],
 	}
-	for k in data.meshes:
-		for m in data.meshes[k]:
-			print("  %s: %d triangles" % [k, (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3])
-	DirAccess.make_dir_recursive_absolute("res://art/island")
-	var err := ResourceSaver.save(data, "res://art/island/island.res", ResourceSaver.FLAG_COMPRESS)
-	print("saved: %d" % err)
-	quit(err)
 
 
 func _at(ix: int, iz: int) -> float:

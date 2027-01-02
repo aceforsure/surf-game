@@ -19,6 +19,8 @@ uniform vec3 rock_c : source_color = vec3(0.70, 0.33, 0.24);
 uniform float green = 1.0;       // 0 on loose boulders, which carry no grass
 uniform vec3 grass_tint : source_color = vec3(0.40, 0.70, 0.13);
 
+uniform vec2 grass_edge = vec2(0.24, 0.40);   // how steep the ground may be before grass thins out, and ends
+
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -80,7 +82,7 @@ void fragment() {
 	// --- where each one shows
 	float edge = (mid.r - 0.5) * 0.9 + (ra.a - 0.5) * 0.35;
 	float is_sand = smoothstep(0.42, 0.58, COLOR.g + edge * 0.5);
-	float is_grass = (1.0 - smoothstep(0.24, 0.40, steep + edge * 0.28)) * (1.0 - is_sand) * green;
+	float is_grass = (1.0 - smoothstep(grass_edge.x, grass_edge.y, steep + edge * 0.28)) * (1.0 - is_sand) * green;
 	vec3 col = mix(mix(rock, grass, is_grass), sand, is_sand);
 	vec3 flat_n = normalize(n + vec3(mix(gn.x, sn.x, is_sand), 0.0, mix(gn.y, sn.y, is_sand)) * mix(0.8, 0.55, is_sand));
 	vec3 out_n = normalize(mix(rn, flat_n, max(is_sand, is_grass)));

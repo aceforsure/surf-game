@@ -4,7 +4,7 @@ extends SceneTree
 ## A surfer shot is  name:ramp:along:ahead:side:up:fov[:look_up[:sun_yaw:sun_pitch]]
 ##   ramp 1 to 16, along 0 to 1, then the camera's place measured from the surfer in metres
 ##   (ahead of them, out from the face, up). look_up moves the aim above the board.
-## Frames go to /tmp/shots. HIGH=1 uses full quality.
+## Frames go to /tmp/shots. HIGH=1 uses full quality. MAP=2 takes the pictures on the third map.
 
 var _main: Node
 var _cam: Camera3D
@@ -14,6 +14,7 @@ var _jobs: Array = []
 var _name := ""
 var _wait := 0
 var _settle := 6
+var _sun_rot := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -27,6 +28,8 @@ func _process(_delta: float) -> bool:
 	if _cam == null:
 		if _main.get_player() == null:
 			return false
+		_main.load_map(int(OS.get_environment("MAP")))
+		_sun_rot = _main._sun.rotation_degrees
 		_main._lobby.hide_lobby()
 		_main._hud.visible = false
 		_main.set_physics_process(false)
@@ -89,14 +92,13 @@ func _aim() -> void:
 	if job.size() > 10:
 		aim += _cam.global_basis.x * 0.0 + (aim - _cam.position).cross(Vector3.UP).normalized() * float(job[10])
 	_cam.look_at(aim)
-	var e: Dictionary = MapSunnyShore.environment()
-	_main._sun.rotation_degrees = Vector3(float(job[9]), float(job[8]), 0.0) if job.size() > 9 else e["sun_rot"]
+	_main._sun.rotation_degrees = Vector3(float(job[9]), float(job[8]), 0.0) if job.size() > 9 else _sun_rot
 
 
 ## A plain view:  name:eye:ramp:along:back:up:turn:tilt:fov  measured from the rider's line on a ramp.
 func _view(job: PackedStringArray) -> void:
 	_surfer.visible = false
-	_main._sun.rotation_degrees = MapSunnyShore.environment()["sun_rot"]
+	_main._sun.rotation_degrees = _sun_rot
 	var frames: Array = _main.course()["ramps"][int(job[2]) - 1]["frames"]
 	var f: Dictionary = frames[int(float(job[3]) * (frames.size() - 1))]
 	_cam.fov = float(job[8])

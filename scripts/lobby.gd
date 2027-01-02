@@ -247,7 +247,7 @@ func _build_map_row(box: VBoxContainer) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(0, 116)
+	scroll.custom_minimum_size = Vector2(0, 94)
 	box.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -259,7 +259,7 @@ func _build_map_row(box: VBoxContainer) -> void:
 
 func _map_card(index: int) -> PanelContainer:
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(172, 110)
+	frame.custom_minimum_size = Vector2(136, 88)      # three fit side by side
 	frame.set_meta("map_index", index)
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 0)
@@ -271,14 +271,14 @@ func _map_card(index: int) -> PanelContainer:
 		picture.texture = load(thumb_path)
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		picture.custom_minimum_size = Vector2(0, 84)
+		picture.custom_minimum_size = Vector2(0, 76)
 		picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.add_child(picture)
 	else:
 		var plain := ColorRect.new()
 		plain.color = SKY_COLOR
-		plain.custom_minimum_size = Vector2(0, 84)
+		plain.custom_minimum_size = Vector2(0, 76)
 		plain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.add_child(plain)
 	# A thumbnail carries its own title, so the name is only written on cards without one.

@@ -99,27 +99,37 @@ static func right_of(heading: float) -> Vector3:
 
 ## The whole course as data: the ramps with their cross-section frames, the path the canyon follows,
 ## and the start and finish. Heights are shifted so the finish deck sits at FINISH_TOP.
-static func layout() -> Dictionary:
+## Another map passes its own table of ramps.
+static func layout(table: Array = RAMPS) -> Dictionary:
 	var ramps: Array = []
 	var pos := Vector3(0.0, 0.0, -START_TOP_DECK)      # the rider's feet, at the front edge of the start deck
 	var heading := 0.0
 	var vel := dir(0.0) * RUN_SPEED
 	var gap := FIRST_GAP
 	var path: Array = []                               # [feet position, height of the sand under it]
-	for i in RAMPS.size():
-		var spec: Dictionary = RAMPS[i]
+	var pace := PLAN_PACE
+	for i in table.size():
+		var spec: Dictionary = table[i]
 		var side: float = spec["side"]
-		var flight := _fly(pos, vel * (1.0 if i == 0 else PLAN_PACE), gap)
+		var flight := _fly(pos, vel * (1.0 if i == 0 else pace), gap)
+		if spec["kind"] == "cap":
+			var cap := _cap(spec, flight["pos"], heading, i)
+			ramps.append(cap)
+			pos = cap["exit_pos"]
+			vel = cap["exit_vel"]
+			gap = float(spec["gap"])
+			pace = 1.0
+			continue
 		heading += side * INCIDENCE
 		var pitch_in := deg_to_rad(float(spec["in"]))
 		var along := dir(heading) * cos(pitch_in) + Vector3.DOWN * sin(pitch_in)
-		var speed := (flight["vel"] as Vector3).dot(along) * LANDING_KEPT / (1.0 if i == 0 else PLAN_PACE)
+		var speed := (flight["vel"] as Vector3).dot(along) * float(spec.get("kept", LANDING_KEPT)) / (1.0 if i == 0 else pace)
 		# The first ramp begins right at the deck's edge. The others begin a little before the landing.
 		var entry := i == 0
-		var land_in := gap - ENTRY_GAP if entry else LAND_IN
+		var land_in := gap - ENTRY_GAP if entry else float(spec.get("land", LAND_IN))
 		var set_down := 0.2 if entry else SET_DOWN
 		# riders drift low, which on a change of sides is towards the next ramp: give them a little room
-		var room := right_of(heading) * side * (SIDE_ROOM if i > 0 and side != float(RAMPS[i - 1]["side"]) else 0.0)
+		var room := right_of(heading) * side * (SIDE_ROOM if i > 0 and side != float(table[i - 1]["side"]) else 0.0)
 		var ramp := _trace(spec, (flight["pos"] as Vector3) + room + Vector3.DOWN * set_down - along * land_in, heading, speed, land_in)
 		if entry:
 			_grow_from_deck(ramp)
@@ -129,6 +139,7 @@ static func layout() -> Dictionary:
 		pos = ramp["exit_pos"]
 		vel = ramp["exit_vel"]
 		gap = float(spec["gap"])
+		pace = float(spec.get("pace", PLAN_PACE))
 
 	# The lowest bottom edge stays clear of the sea. From the last ramp it is one long fall to the beach.
 	var lowest := INF
@@ -160,9 +171,30 @@ static func _fly(pos: Vector3, vel: Vector3, gap: float) -> Dictionary:
 	return {"pos": pos + vel * t + Vector3.DOWN * 0.5 * GRAVITY * t * t, "vel": vel + Vector3.DOWN * GRAVITY * t, "time": t}
 
 
-## How steeply a ramp runs at t (0 to 1 along it), in radians down.
+## How steeply a ramp runs at t (0 to 1 along it), in radians down. With "mid" it eases into that slope,
+## holds it, and eases out: a dive, or a climb if it is negative. "waves" is how many humps there are.
 static func _pitch(spec: Dictionary, t: float) -> float:
-	return deg_to_rad(lerpf(float(spec["in"]), float(spec["out"]), t) - float(spec.get("hump", 0.0)) * sin(TAU * t))
+	var a := float(spec["in"])
+	var b := float(spec["out"])
+	if spec.has("mid"):
+		var m := float(spec["mid"])
+		return deg_to_rad(lerpf(a, m, smoothstep(0.0, 0.46, t)) if t < 0.5 else lerpf(m, b, smoothstep(0.52, 1.0, t)))
+	return deg_to_rad(lerpf(a, b, t) - float(spec.get("hump", 0.0)) * sin(TAU * t * float(spec.get("waves", 1.0))))
+
+
+## A bounce cap: a springy mushroom. Wherever and however fast you land on it, it throws you along the
+## course with the same speed: "fwd" along and "up" into the air, in m/s.
+static func _cap(spec: Dictionary, at: Vector3, heading: float, index: int) -> Dictionary:
+	var frames: Array = []
+	for k in 3:
+		frames.append({
+			"ref": at + dir(heading) * (k - 1) * 0.5, "heading": heading, "pitch": 0.0, "toward": Vector3.ZERO, "at": k * 0.5,
+			"dip": 0.0, "low": 0.0, "top": 1.0, "kind": "cap", "speed": float(spec["fwd"]),
+		})
+	return {
+		"side": 0.0, "kind": "cap", "face": 1.0, "length": 1.0, "boost": false, "index": index, "gap": float(spec["gap"]),
+		"frames": frames, "entry_speed": 0.0, "exit_pos": at, "exit_vel": dir(heading) * float(spec["fwd"]) + Vector3.UP * float(spec["up"]),
+	}
 
 
 ## Sweeps one ramp from its leading end. Each frame is a cross-section: ref is where the rider's feet
@@ -181,7 +213,7 @@ static func _trace(spec: Dictionary, start: Vector3, heading: float, entry_speed
 	for i in steps + 1:
 		var t := float(i) / steps
 		var h := heading + side * float(spec["curve"]) * t
-		var edge := _edges(kind, t, float(spec.get("bite", 0.0)))
+		var edge := _edges(kind, t, float(spec.get("bite", 0.0)), float(spec.get("bites", 1.0)))
 		frames.append({
 			"ref": ref, "heading": h, "pitch": _pitch(spec, t), "toward": right_of(h) * side, "at": length * t,
 			"dip": _nose_dip(length * t, land_in), "low": edge.x, "top": edge.y, "kind": kind, "speed": speed,
@@ -199,7 +231,7 @@ static func _trace(spec: Dictionary, start: Vector3, heading: float, entry_speed
 	var last: Dictionary = frames[-1]
 	var tangent := dir(last["heading"]) * cos(last["pitch"]) + Vector3.DOWN * sin(last["pitch"])
 	return {
-		"side": side, "kind": kind, "face": float(spec["face"]), "length": length, "boost": spec.has("boost"),
+		"side": side, "kind": kind, "face": float(spec["face"]), "length": length, "boost": spec.has("boost"), "gap": float(spec["gap"]), "block": spec.get("block", {}),
 		"frames": frames, "entry_speed": entry_speed,
 		"exit_pos": ref, "exit_vel": tangent * speed,
 	}
@@ -207,7 +239,12 @@ static func _trace(spec: Dictionary, start: Vector3, heading: float, entry_speed
 
 ## The bottom and top edge of a ramp at t, as shares of its face. A surfboard is round at the nose and
 ## narrow at the tail; a bite is a smooth dent in the bottom edge.
-static func _edges(kind: String, t: float, bite: float) -> Vector2:
+static func _edges(kind: String, t: float, bite: float, bites: float = 1.0) -> Vector2:
+	if kind == "leaf":
+		var l := pow(maxf(1.0 - pow(absf(2.0 * t - 1.0), 3.0), 0.0), 0.5)
+		return Vector2(REF_UP * (1.0 - maxf(l, 0.55)), REF_UP + (1.0 - REF_UP) * maxf(l, 0.35))
+	if bites > 1.0:
+		return Vector2(bite * pow(sin(PI * bites * clampf((t - 0.2) / 0.64, 0.0, 1.0)), 2.0), 1.0)
 	if kind == "board":
 		var w := pow(maxf(1.0 - pow(absf(2.0 * t - 1.0), 2.6), 0.0), 0.42)
 		w = maxf(w, 0.45 if t < 0.5 else 0.60)
@@ -217,7 +254,7 @@ static func _edges(kind: String, t: float, bite: float) -> Vector2:
 
 static func _nose_dip(at: float, land_in: float) -> float:
 	var k := clampf(1.0 - at / (land_in * NOSE), 0.0, 1.0)
-	return NOSE_DIP * k * k
+	return NOSE_DIP * minf(land_in / LAND_IN, 1.0) * k * k
 
 
 ## The first ramp has no nose. Its top edge starts level with the deck and rises smoothly to full height,
@@ -238,8 +275,8 @@ static func jump_line(ramps: Array, index: int) -> Array:
 	var ramp: Dictionary = ramps[index]
 	var pos: Vector3 = ramp["exit_pos"]
 	var vel: Vector3 = (ramp["exit_vel"] as Vector3) * PLAN_PACE
-	var time := float(RAMPS[index]["gap"]) / Vector2(vel.x, vel.z).length()
-	var n := maxi(int(float(RAMPS[index]["gap"]) / 2.0), 2)
+	var time := float(ramp["gap"]) / Vector2(vel.x, vel.z).length()
+	var n := maxi(int(float(ramp["gap"]) / 2.0), 2)
 	var out: Array = []
 	for i in range(1, n):
 		var t := time * i / n
@@ -361,7 +398,7 @@ static func face_points(ramp: Dictionary) -> int:
 
 ## Rafts and surfboards are 0.5 m thick boards. The other kinds are solid and come down the far side.
 static func is_thin(ramp: Dictionary) -> bool:
-	return ramp["kind"] == "bamboo" or ramp["kind"] == "board"
+	return ramp["kind"] in ["bamboo", "board", "leaf"]
 
 
 ## Outline of a ramp at one frame: up the face from the bottom edge to the ridge, then the back.
@@ -416,3 +453,14 @@ static func build_boost(root: Node3D, ramp: Dictionary) -> Area3D:
 		area.add_child(col)
 	root.add_child(area)
 	return area
+
+
+## The speed a bounce mushroom gives a rider who touches it at `pos`: wherever that is on the cap, the flight
+## ends at the same landing.
+static func cap_launch(ramp: Dictionary, pos: Vector3) -> Vector3:
+	var speed: Vector3 = ramp["exit_vel"]
+	var flat := Vector2(speed.x, speed.z).length()
+	var time := maxf(float(ramp["gap"]) / maxf(flat, 1.0), 0.5)
+	var miss: Vector3 = (ramp["exit_pos"] as Vector3) - pos
+	miss.y = clampf(miss.y, -1.0, 1.0)
+	return speed + miss / time

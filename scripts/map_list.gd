@@ -7,6 +7,7 @@ extends RefCounted
 const MAPS := [
 	{"name": "Surfer's Paradise", "thumb": "res://art/maps/surfers_paradise.png", "sunset": false},
 	{"name": "Sunset Paradise", "thumb": "res://art/maps/sunset_paradise.png", "sunset": true},
+	{"name": "Lost Canopy", "thumb": "res://art/maps/lost_canopy.png", "sunset": false, "jungle": true},
 ]
 
 
@@ -29,3 +30,8 @@ static func names() -> Array:
 ## The same course in evening light.
 static func is_sunset(index: int) -> bool:
 	return bool(MAPS[index]["sunset"])
+
+
+## Lost Canopy has a course of its own, and its riders dress for the jungle.
+static func is_jungle(index: int) -> bool:
+	return bool(MAPS[index].get("jungle", false))

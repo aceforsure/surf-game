@@ -6,7 +6,7 @@ extends Control
 ## installed and Godot is not needed to play.
 
 const CONFIG_PATH := "user://launcher.cfg"
-const LAUNCHER_VERSION := "1.0.3"
+const LAUNCHER_VERSION := "1.0.4"
 const GAME_DIR := "user://game"
 const GAME_EXE := "Surfside.exe"
 const DOWNLOAD_PATH := "user://download.zip"
@@ -28,9 +28,15 @@ const TABS := ["Home", "Maps", "Patch notes", "Controls"]
 const MARGIN := 56.0
 const BAR := 76.0
 
-const MAP_NAME := "Surfer's Paradise"
-const MAP_TEXT := "Ramps, breaking waves, giant surfboards and bamboo rafts wind through a sandstone canyon, from a deck on top of the island to the party on its beach. Hold D on orange, A on teal. Let go and you're in the sand. Ride it by day or at sunset."
-const MAP_VIEWS := ["v_wave", "v_cave", "v_sunset"]
+const PARADISE := "Ramps, breaking waves, giant surfboards and bamboo rafts wind through a sandstone canyon, from a deck on top of the island to the party on its beach. Hold D on orange, A on teal. Let go and you're in the sand."
+const CANOPY := "From a village in the treetops, over giant leaves and stone snakes, through a hollow tree and round a lost temple, into the mouth of a stone god. Two mega dives, bouncing mushrooms, and gaps you have to squeeze through."
+## The pictures on the map page: [picture, map, what it says about it]
+const MAP_VIEWS := [
+	["v_wave", "Surfer's Paradise", PARADISE],
+	["v_sunset", "Sunset Paradise", "The same canyon in the last light of the day, with lanterns, torches and a sea on fire. It keeps its own best times."],
+	["v_jungle", "Lost Canopy", CANOPY],
+	["v_temple", "Lost Canopy", CANOPY],
+]
 
 const CONTROL_GROUPS := [
 	["Surf", [["D", "Hold on an orange ramp"], ["A", "Hold on a teal ramp"], ["Mouse", "Look along the ramp, into the turn"], ["W", "Run off the start deck"], ["Space", "Jump"]]],
@@ -68,6 +74,8 @@ var _play_button: SurfboardButton
 var _skip_button: Button
 var _thumbs: Array[Button] = []
 var _map_view := 0
+var _map_title: Label
+var _map_text: Label
 var _news_kicker: Label
 var _news_title: Label
 var _news_body: Label
@@ -599,7 +607,7 @@ func show_tab(index: int, instant: bool = false) -> void:
 	for i in _pages.size():
 		_pages[i].visible = i == index
 		_tab_buttons[i].add_theme_color_override("font_color", WHITE if i == index else MUTED)
-	_show_picture(MAP_VIEWS[_map_view] if index == 1 else "hero")
+	_show_picture(MAP_VIEWS[_map_view][0] if index == 1 else "hero")
 	var page := _pages[index]
 	page.modulate.a = 0.0 if not instant else 1.0
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -703,10 +711,11 @@ func _maps_page() -> Control:
 	col.position = Vector2(MARGIN, 196.0)
 	col.add_theme_constant_override("separation", 14)
 	page.add_child(col)
-	var title := _label(MAP_NAME.replace(" ", "\n"), _display, 62, WHITE)
-	title.add_theme_constant_override("line_spacing", -14)
-	col.add_child(title)
-	col.add_child(_wrapped(MAP_TEXT, 17, SOFT, 430.0))
+	_map_title = _label("", _display, 62, WHITE)
+	_map_title.add_theme_constant_override("line_spacing", -14)
+	col.add_child(_map_title)
+	_map_text = _wrapped("", 17, SOFT, 430.0)
+	col.add_child(_map_text)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.position = Vector2(1280.0 - MARGIN - MAP_VIEWS.size() * 160.0 + 12.0, 720.0 - 60.0 - 84.0)
@@ -716,9 +725,9 @@ func _maps_page() -> Control:
 		b.custom_minimum_size = Vector2(148.0, 84.0)
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.clip_contents = true
-		b.tooltip_text = "Another view of %s" % MAP_NAME
+		b.tooltip_text = MAP_VIEWS[i][1]
 		var pic := TextureRect.new()
-		pic.texture = _art(MAP_VIEWS[i])
+		pic.texture = _art(MAP_VIEWS[i][0])
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -736,10 +745,12 @@ func _maps_page() -> Control:
 func _pick_view(index: int) -> void:
 	_map_view = index
 	_mark_thumbs()
-	_show_picture(MAP_VIEWS[index])
+	_show_picture(MAP_VIEWS[index][0])
 
 
 func _mark_thumbs() -> void:
+	_map_title.text = (MAP_VIEWS[_map_view][1] as String).replace(" ", "\n")
+	_map_text.text = MAP_VIEWS[_map_view][2]
 	for i in _thumbs.size():
 		var on := i == _map_view
 		for state in ["normal", "hover", "pressed", "focus"]:

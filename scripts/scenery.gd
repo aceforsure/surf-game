@@ -95,7 +95,7 @@ static func _rail(home: Node3D, a: Vector3, b: Vector3) -> void:
 
 
 ## A tall gate: two carved poles wrapped in colour, a beam, a sign board and a string of flags.
-static func _gate(home: Node3D, xform: Transform3D, half: float, height: float, text: String, color: Color) -> void:
+static func _gate(home: Node3D, xform: Transform3D, half: float, height: float, text: String, color: Color, face: Color = Color(0.02, 0.38, 0.62)) -> void:
 	var wood := Materials.wood(Color(0.80, 0.50, 0.30))
 	for s: float in [-1.0, 1.0]:
 		PropKit.part(home, "GatePole", PropKit.cylinder(0.20, 0.28, height), xform.translated_local(Vector3(s * half, height * 0.5, 0.0)), wood)
@@ -108,7 +108,7 @@ static func _gate(home: Node3D, xform: Transform3D, half: float, height: float, 
 	var word := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 256).x / 256.0 * letters
 	var board := Vector3(maxf(half * 1.9, word * 1.25 + 0.6), height * 0.23, 0.22 if word < half * 1.7 else 0.74)   # thick enough to hide the poles if it is wider
 	PropKit.part(home, "GateRim", PropKit.box(board + Vector3(0.3, 0.3, -0.06)), xform.translated_local(Vector3(0.0, height * 0.86, 0.0)), PropKit.mat(Color(1.0, 0.82, 0.12), 0.35))
-	PropKit.part(home, "GateSign", PropKit.box(board), xform.translated_local(Vector3(0.0, height * 0.86, 0.0)), PropKit.mat(Color(0.02, 0.38, 0.62), 0.35))
+	PropKit.part(home, "GateSign", PropKit.box(board), xform.translated_local(Vector3(0.0, height * 0.86, 0.0)), PropKit.mat(face, 0.35))
 	for s: float in [-1.0, 1.0]:
 		var label := Label3D.new()
 		label.text = text

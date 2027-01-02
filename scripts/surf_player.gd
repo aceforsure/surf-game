@@ -286,6 +286,12 @@ func boost(speed: float) -> void:
 	velocity += velocity.normalized() * speed
 
 
+## A bounce mushroom: throws you off with a fixed speed, whatever you arrived with.
+func launch(speed: Vector3) -> void:
+	velocity = speed
+	_on_ground = false
+
+
 func is_on_ground() -> bool:
 	return _on_ground
 

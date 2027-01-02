@@ -18,8 +18,8 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 	_model = SurferModel.new()
+	_model.show_head = true       # our own camera hides layer 2, so their head must be on layer 1
 	add_child(_model)
-	_show_on_main_layer(_model)   # our own camera hides layer 2, so their head must be on layer 1
 
 	_tag = Label3D.new()
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -96,12 +96,3 @@ func _apply(pos: Vector3, yaw: float) -> void:
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
-
-
-func _show_on_main_layer(node: Node) -> void:
-	var visual := node as VisualInstance3D
-	if visual:
-		visual.set_layer_mask_value(1, true)
-		visual.set_layer_mask_value(2, false)
-	for child in node.get_children():
-		_show_on_main_layer(child)

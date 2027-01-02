@@ -14,6 +14,12 @@ static var data: IslandData
 static var _mats: Dictionary = {}
 
 
+## Chooses which baked land height_at() and the builders below work on.
+static func use(path: String) -> void:
+	if data == null or data.resource_path != path:
+		data = load(path) as IslandData
+
+
 static func load_data() -> IslandData:
 	if data == null:
 		data = load(DATA_PATH) as IslandData
@@ -43,9 +49,19 @@ static func on_ground(x: float, z: float) -> Vector3:
 
 
 static func build(root: Node3D, finish: Vector3) -> void:
+	use(DATA_PATH)
 	var d := load_data()
+	_ground(root, d, ground_material())
+	_walkable_beach(root, finish)
+	_sea(root, d)
+	_stream(root, d)
+	for f in d.falls:
+		_waterfall(root, f)
+	_plants(root, d)
+
+
+static func _ground(root: Node3D, d: IslandData, gmat: Material) -> void:
 	var ground := _group(root, "Ground")
-	var gmat := ground_material()
 	for mesh in d.ground:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
@@ -54,12 +70,6 @@ static func build(root: Node3D, finish: Vector3) -> void:
 		if mesh.surface_get_array_len(0) < 1400:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ground.add_child(mi)
-	_walkable_beach(root, finish)
-	_sea(root, d)
-	_stream(root, d)
-	for f in d.falls:
-		_waterfall(root, f)
-	_plants(root, d)
 
 
 static func _group(root: Node3D, node_name: String) -> Node3D:
@@ -242,7 +252,7 @@ static func _place(p: PackedFloat32Array, i: int, small: float, large: float, si
 	return Transform3D(Basis(Vector3.UP, p[i + 3]).scaled(Vector3.ONE * s), Vector3(p[i], p[i + 1] - sink * s, p[i + 2]))
 
 
-static func _scatter(home: Node3D, p: PackedFloat32Array, meshes: Array, mat: Material, small: float, large: float, reach: float, shadows: bool, sink: float = 0.03) -> void:
+static func _scatter(home: Node3D, p: PackedFloat32Array, meshes: Array, mat: Material, small: float, large: float, reach: float, shadows: bool, sink: float = 0.03, from: float = 0.0) -> void:
 	var cells: Dictionary = {}
 	for i in range(0, p.size(), 5):
 		var key := Vector3i(floori(p[i] / CELL), floori(p[i + 2] / CELL), (i / 5) % meshes.size())
@@ -264,6 +274,7 @@ static func _scatter(home: Node3D, p: PackedFloat32Array, meshes: Array, mat: Ma
 		mi.multimesh = mm
 		mi.material_override = mat
 		mi.position = centre
+		mi.visibility_range_begin = from
 		mi.visibility_range_end = reach
 		mi.visibility_range_end_margin = 14.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -11,14 +11,14 @@ extends SceneTree
 ## The script removes any saved best times first, so every run here is a first run on its course.
 ## Each process prints PASS / FAIL lines and exits with the number of failures.
 ##
-## Expected lead changes on Surfer's Paradise (course 0):
+## Expected lead changes on Lost Canopy (course 2):
 ##   client 80 s  -> first time, takes the lead
 ##   host   70 s  -> beats it, takes the lead
 ##   client 90 s  -> slower than its own 80 s, no lead change
 
 const PORT := 7788
 const TIMEOUT_SEC := 40.0
-const JUNGLE := 0   # the only course
+const JUNGLE := 2   # Lost Canopy: the client asks for it, and both must end up there
 
 var _role := "host"
 var _code := ""
@@ -165,6 +165,8 @@ func _client_step() -> bool:
 		2:
 			if _main.map_index == JUNGLE:
 				_check("course change from the host is applied on the client", true)
+				var hat: Array = (_net.remotes[1] as Node).find_children("hat_head", "", true, false)
+				_check("the other surfer wears the jungle hat, and we can see it", hat.size() == 1 and (hat[0] as VisualInstance3D).get_layer_mask_value(1))
 				_net.report_finish(JUNGLE, 80.0)
 				_stage = 3
 		3:

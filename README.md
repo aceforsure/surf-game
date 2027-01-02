@@ -73,6 +73,8 @@ surfboards, bamboo rafts and carved rock. A clean run takes about 50 seconds. Th
 the speed for the longest jumps. Touching the sand, or coming to a stop on a ramp, ends the run: you start
 over from the deck with a fresh clock.
 
+**Lost Canopy** is a course of its own: twenty-four obstacles and about a minute through a jungle, with two mega dives, two bounce mushrooms and four places where something blocks most of the ramp. Its table is in `scripts/jungle_course.gd`.
+
 ### Movement
 
 `scripts/surf_player.gd` follows Valve's published `gamemovement.cpp` step by step. The values are at the top
@@ -104,6 +106,12 @@ mkdir -p /tmp/island
 godot --headless --path . --script res://tools/dump_course.gd -- /tmp/island/course.json
 python3 tools/bake_island.py /tmp/island
 godot --headless --path . --script res://tools/bake_island.gd -- /tmp/island
+
+# the same for Lost Canopy, after changing JungleCourse.RAMPS
+mkdir -p /tmp/jungle_bake
+godot --headless --path . --script res://tools/dump_course.gd -- /tmp/jungle_bake/course.json jungle
+python3 tools/bake_jungle.py /tmp/jungle_bake
+godot --headless --path . --script res://tools/bake_jungle.gd -- /tmp/jungle_bake
 ```
 
 Then ride it with the test bot: `godot --headless --fixed-fps 128 --path . --script res://tests/course_run.gd`.
@@ -133,6 +141,7 @@ then **Run anyway**. If Windows blocks the files after unzipping, right-click th
 - `scripts/main.gd` scene root: map loading, lighting, graphics levels, music, input, falls, multiplayer hookup
 - `scripts/surf_player.gd` the Source-style movement
 - `scripts/surf_course.gd` the ramps: layout and collision. `ramp_look.gd`, `wave_look.gd`, `ramp_kinds.gd` and `boost_look.gd` are what they look like. `cave.gd` is the cave and arches
+- `scripts/map_lost_canopy.gd` the jungle: `jungle_look.gd` paints its ramps, `blockers.gd` is what stands in the way, `jungle_scenery.gd` builds the village, temple and stone god, `jungle_flora.gd` the plants
 - `scripts/island.gd` ground, sea, stream, waterfalls and plants, from `art/island/island.res`. `flora.gd` builds the plants
 - `scripts/scenery.gd` decks, bunting, and beach life, from the parts in `beach_props.gd`, `beach_sea.gd` and `prop_kit.gd`
 - `scripts/surfer_model.gd` the surfer

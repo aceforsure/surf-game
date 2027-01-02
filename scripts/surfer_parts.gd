@@ -13,6 +13,14 @@ const LEAF_GREEN := Color(0.1, 0.46, 0.2)
 const HIBISCUS_YELLOW := Color(1.0, 0.86, 0.18)
 const HIBISCUS_CORE := Color(0.62, 0.05, 0.12)
 
+const KHAKI := Color(0.76, 0.62, 0.38)
+
+# on Lost Canopy these parts are made of something else
+const JUNGLE := {
+	"shirt": "j_shirt", "shorts": "j_shorts", "collar": "j_collar", "cream": "hat_dark", "pink": "j_sandal", "pink_dark": "rope",
+	"board_pink": "j_board", "board_white": "j_board_line",
+}
+
 static var _materials: Dictionary = {}
 static var _textures: Dictionary = {}
 
@@ -235,6 +243,8 @@ func attach(holder: Node3D) -> void:
 # ---- Triangles ----------------------------------------------------------------------------------
 
 func _surface(mat: String) -> SurfaceTool:
+	if SurferModel.jungle:
+		mat = JUNGLE.get(mat, mat)
 	var key := mat + ("_head" if head_mode else "")
 	if not _buckets.has(key):
 		var st := SurfaceTool.new()
@@ -409,6 +419,53 @@ static func material_for(key: String) -> StandardMaterial3D:
 			m.clearcoat_enabled = true
 			m.clearcoat = 0.6
 			m.clearcoat_roughness = 0.15
+		"j_shirt":
+			m.albedo_texture = texture_for("monstera")
+			m.roughness = 0.75
+			m.metallic_specular = 0.3
+		"j_collar":
+			m.albedo_color = Color(0.10, 0.36, 0.20)
+			m.roughness = 0.75
+		"j_shorts":
+			m.albedo_texture = texture_for("khaki")
+			m.roughness = 0.85
+			m.metallic_specular = 0.25
+		"j_sandal":
+			m.albedo_color = Color(0.45, 0.27, 0.14)
+			m.roughness = 0.7
+		"j_board", "j_board_line":
+			m.albedo_color = Color(0.22, 0.72, 0.16) if key == "j_board" else Color(1.0, 0.84, 0.20)
+			m.roughness = 0.22
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.6
+			m.clearcoat_roughness = 0.15
+		"hat":
+			m.albedo_color = KHAKI
+			m.roughness = 0.9
+			m.metallic_specular = 0.2
+		"hat_dark":
+			m.albedo_color = Color(0.50, 0.36, 0.20)
+			m.roughness = 0.9
+		"leopard":
+			m.albedo_texture = texture_for("leopard")
+			m.roughness = 0.8
+		"feather":
+			m.albedo_color = Color(0.95, 0.10, 0.10)
+			m.roughness = 0.5
+		"feather_tip":
+			m.albedo_color = Color(0.05, 0.55, 0.95)
+			m.roughness = 0.5
+		"paint":
+			m.albedo_color = Color(0.10, 0.55, 0.16)
+			m.roughness = 0.6
+		"vine":
+			m.albedo_color = Color(0.25, 0.42, 0.10)
+		"leaf":
+			m.albedo_color = Color(0.24, 0.62, 0.14)
+			m.roughness = 0.45
+		"rope":
+			m.albedo_color = Color(0.72, 0.56, 0.34)
+			m.roughness = 0.95
 		"fin":
 			m.albedo_color = Color(1.0, 0.80, 0.12)
 			m.roughness = 0.22
@@ -427,6 +484,12 @@ static func texture_for(kind: String) -> Texture2D:
 				img = _hibiscus_image()
 			"bandana":
 				img = _bandana_image()
+			"monstera":
+				img = _monstera_image()
+			"khaki":
+				img = _khaki_image()
+			"leopard":
+				img = _leopard_image()
 			_:
 				img = _shorts_image()
 		_textures[kind] = ImageTexture.create_from_image(img)
@@ -481,6 +544,66 @@ static func _flower(img: Image, centre: Vector2, radius: float) -> void:
 			if r < radius * 0.13:
 				col = Color(0.98, 0.93, 0.62)
 			_paint(img, px, py, col)
+
+
+## The jungle shirt: pale split leaves and small orange flowers on deep green, tiled.
+static func _monstera_image() -> Image:
+	var img := Image.create(256, 256, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.05, 0.27, 0.17))
+	var tones := [Color(0.30, 0.66, 0.24), Color(0.55, 0.80, 0.30), Color(0.16, 0.50, 0.28)]
+	for i in 12:
+		var c := Vector2((i % 3) * 85.3 + (42.0 if (i / 3) % 2 == 1 else 0.0) + 30.0, (i / 3) * 64.0 + 30.0)
+		var turn := i * 2.1
+		var dir := Vector2(cos(turn), sin(turn))
+		var side := Vector2(-dir.y, dir.x)
+		for py in range(int(c.y) - 42, int(c.y) + 43):
+			for px in range(int(c.x) - 42, int(c.x) + 43):
+				var d := Vector2(px, py) - c
+				var u := d.dot(dir) / 40.0
+				var v := d.dot(side) / 40.0
+				var half := 0.80 * sqrt(maxf(1.0 - u * u, 0.0)) * (0.62 - 0.30 * u)
+				if absf(u) > 1.0 or absf(v) > half:
+					continue
+				var slot := fposmod(u * 3.2 - absf(v) * 1.6, 1.0)
+				if slot < 0.24 and absf(v) > half * 0.34:
+					continue
+				var col: Color = tones[i % 3]
+				_paint(img, px, py, col.lightened(0.25) if absf(v) < 0.035 else col)
+	for i in 6:
+		var at := Vector2((i % 3) * 85.3 + 70.0, (i / 3) * 128.0 + 92.0)
+		for py in range(int(at.y) - 14, int(at.y) + 15):
+			for px in range(int(at.x) - 14, int(at.x) + 15):
+				var d := Vector2(px, py) - at
+				if d.length() < 13.0 * (0.72 + 0.28 * cos(5.0 * atan2(d.y, d.x))):
+					_paint(img, px, py, Color(1.0, 0.85, 0.3) if d.length() < 3.5 else Color(1.0, 0.45, 0.12))
+	img.generate_mipmaps()
+	return img
+
+
+static func _khaki_image() -> Image:
+	var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
+	for y in 128:
+		for x in 128:
+			var weave := 0.96 + 0.05 * sin(x * 1.3) * sin(y * 1.3)
+			var seam := 0.78 if absi(x - 64) < 2 or y % 64 < 2 else 1.0
+			img.set_pixel(x, y, Color(KHAKI.r * weave * seam, KHAKI.g * weave * seam, KHAKI.b * weave * seam))
+	img.generate_mipmaps()
+	return img
+
+
+static func _leopard_image() -> Image:
+	var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.93, 0.66, 0.26))
+	for i in 20:
+		var c := Vector2(fposmod(i * 47.0, 128.0), fposmod(i * 29.0 + (i % 4) * 8.0, 128.0))
+		for py in range(int(c.y) - 11, int(c.y) + 12):
+			for px in range(int(c.x) - 11, int(c.x) + 12):
+				var d := Vector2(px, py) - c
+				var r := d.length() + 1.6 * sin(atan2(d.y, d.x) * 3.0 + i)
+				if r < 9.5:
+					_paint(img, px, py, Color(0.72, 0.42, 0.14) if r < 5.0 else Color(0.20, 0.11, 0.05))
+	img.generate_mipmaps()
+	return img
 
 
 ## The bandana print: white dots on red, in a staggered grid, tiled.

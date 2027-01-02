@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.13.0",
+    "title": "Lost Canopy",
+    "body": "A whole new map: a one-minute ride through a jungle, with its own course, its own obstacles and its own outfit.",
+    "points": [
+      "New map: Lost Canopy. Start in a village in the treetops and finish in the mouth of a stone god. Pick it in the lobby; it keeps its own best times.",
+      "Ramps of every size, from small springy leaves to stone snakes over a hundred metres long.",
+      "Two mega dives that build speed for two very long jumps, one over a river gorge and one over a lagoon.",
+      "Things that block your path: squeeze through the temple doorway, pass low under a fallen tree, high over a stump, and time the crushing stones.",
+      "Bounce mushrooms that throw you on to the next ramp.",
+      "Fly through a giant hollow tree, and round an overgrown temple.",
+      "Hundreds of trees, hanging vines, waterfalls, mist, sunbeams and fireflies.",
+      "Surfers dress for the jungle there: explorer hat with a feather, leaf shirt, vine belt, face paint and a green board."
+    ]
+  },
+  {
     "version": "0.12.0",
     "title": "Leap into the sunset",
     "body": "Much bigger jumps, a second map at sunset, and invite codes made for friends who aren't on your network.",

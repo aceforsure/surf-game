@@ -141,6 +141,8 @@ func _process(delta: float) -> void:
 
 ## Counts the ramps, and ends the run when you touch the sand.
 func _physics_process(delta: float) -> void:
+	for jaws: Dictionary in _course.get("jaws", []):
+		Blockers.update(jaws, _run_time)
 	if _player.ramp > _ramp:
 		_ramp = _player.ramp
 		_show_progress()
@@ -155,7 +157,7 @@ func _physics_process(delta: float) -> void:
 		_wipe_out()
 
 
-## Builds the course and puts the player on its start. Both maps share one layout; they differ in light.
+## Builds the course and puts the player on its start. The two beach maps share one layout and differ in light; Lost Canopy is its own.
 func load_map(index: int) -> void:
 	if _course_root:
 		remove_child(_course_root)
@@ -166,14 +168,21 @@ func load_map(index: int) -> void:
 
 	index = clampi(index, 0, MapList.count() - 1)
 	var sunset := MapList.is_sunset(index)
-	_course = MapSunnyShore.build(_course_root, sunset)
+	var jungle := MapList.is_jungle(index)
+	SurferModel.dress(get_tree(), jungle)
+	_course = MapLostCanopy.build(_course_root) if jungle else MapSunnyShore.build(_course_root, sunset)
 	for pad: Area3D in _course["boosts"]:
 		pad.body_entered.connect(_on_boost)
+	for cap: Array in _course.get("caps", []):
+		(cap[0] as Area3D).body_entered.connect(_on_bounce.bind(cap[1]))
+	for jaws: Dictionary in _course.get("jaws", []):
+		for area: Area3D in jaws["areas"]:
+			area.body_entered.connect(_on_crushed)
 	map_index = index
 	_spawn = _course["spawn"]
 	_start_area = _course["start_area"]
 	_finish_area = _course["finish_area"]
-	_apply_environment(MapSunnyShore.environment(sunset))
+	_apply_environment(MapLostCanopy.environment() if jungle else MapSunnyShore.environment(sunset))
 
 	_start_area.body_exited.connect(_on_start_area_body_exited)
 	_finish_area.body_entered.connect(_on_finish_area_body_entered)
@@ -780,6 +789,19 @@ func _on_boost(body: Node3D) -> void:
 		_player.boost(SurfCourse.BOOST)
 		_boost_sound.play()
 		_hud.kick_crosshair()
+
+
+## A bounce mushroom throws you on to the next ramp.
+func _on_bounce(body: Node3D, ramp: Dictionary) -> void:
+	if body == _player and _run_running:
+		_player.launch(SurfCourse.cap_launch(ramp, _player.global_position))
+		_boost_sound.play()
+		_hud.kick_crosshair()
+
+
+func _on_crushed(body: Node3D) -> void:
+	if body == _player and _run_running:
+		_wipe_out.call_deferred()
 
 
 func _setup_input() -> void:
